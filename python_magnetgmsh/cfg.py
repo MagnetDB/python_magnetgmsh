@@ -28,7 +28,7 @@ Supported Geometry Types:
     - Supras: Collection of superconducting coils
     - Helix: Helical conductor geometry
     - Insert: Complete magnet insert assembly
-    - MSite: Measurement site with multiple magnets
+    - Assembly: Measurement site with multiple magnets
 
 Dependencies:
     - python_magnetgeo >= 1.0.0: Geometry definitions
@@ -43,12 +43,13 @@ See Also:
 from dataclasses import dataclass, field
 from typing import List, Dict, Union, Optional
 import logging
+import warnings
 
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
-from python_magnetgeo import Insert, Helix, Bitter, Bitters, Supra, Supras, Screen, MSite  # For type checking only
+from python_magnetgeo import Insert, Helix, Bitter, Bitters, Supra, Supras, Screen, Assembly  # For type checking only
 
 logger = logging.getLogger(__name__)
 
@@ -63,11 +64,11 @@ class GeometryLoadResult:
     
     Attributes:
         name: Optional name identifier for the loaded geometry. Used primarily
-            for MSite and composite geometries. None for simple geometries.
+            for Assembly and composite geometries. None for simple geometries.
         solid_names: List of Gmsh solid object names created during loading.
             These correspond to physical volumes in the Gmsh model.
         channels: Cooling channel definitions. Can be:
-            - dict: For MSite geometries with complex channel mappings
+            - dict: For Assembly geometries with complex channel mappings
             - list: For simple geometries with named channels
             - None: If geometry has no cooling channels
         isolants: Electrical isolant region definitions. Typically a dict
@@ -489,7 +490,7 @@ def Magnet_Gmsh(
     Notes:
         - Uses type-based dispatch via action_dict
         - Automatically selects correct loader function
-        - Supports: Bitter, Bitters, Supra, Supras, Helix, Insert, MSite
+        - Supports: Bitter, Bitters, Supra, Supras, Helix, Insert, Assembly
     
     See Also:
         action_dict: Dispatch table mapping types to loaders
@@ -511,60 +512,60 @@ def Magnet_Gmsh(
     return GeometryLoadResult(name=pname, solid_names=solid_names, channels=channels, isolants=isolants)
 
 
-def MSite_Gmsh(
-    mname: str, cad: MSite.MSite, gname: str, is2D: bool, verbose: bool = False
+def Assembly_Gmsh(
+    mname: str, cad: Assembly.Assembly, gname: str, is2D: bool, verbose: bool = False
 ) -> GeometryLoadResult:
     """
     Load complete measurement site with multiple magnets.
-    
-    Processes an MSite (Measurement Site) containing multiple magnet
+
+    Processes an Assembly (Measurement Site) containing multiple magnet
     assemblies positioned in space. Represents complete experimental
     setup with field generation and measurement equipment.
-    
+
     Args:
-        mname: Name prefix (typically empty for top-level MSite).
-        cad: MSite geometry from python_magnetgeo containing positioned
+        mname: Name prefix (typically empty for top-level Assembly).
+        cad: Assembly geometry from python_magnetgeo containing positioned
             magnet assemblies and measurement probes.
         gname: Gmsh model name.
-        is2D: Geometry dimensionality. MSites can be complex, so 2D mode
+        is2D: Geometry dimensionality. Assemblies can be complex, so 2D mode
             may have limitations for non-axisymmetric arrangements.
         verbose: Enable detailed output showing each magnet processed.
-    
+
     Returns:
         GeometryLoadResult with:
             - solid_names: All solids from all magnets in site
             - channels: Dict mapping magnet names to their channels
             - isolants: Dict of all isolants in site
-    
+
     Raises:
-        ValidationError: If MSite configuration invalid
-        ValueError: If MSite contains unsupported magnet types
-    
+        ValidationError: If Assembly configuration invalid
+        ValueError: If Assembly contains unsupported magnet types
+
     Example:
-        >>> from python_magnetgeo import MSite
-        >>> site = MSite.from_yaml("site_config.yaml")
-        >>> result = MSite_Gmsh("", site, "facility_model", is2D=False)
+        >>> from python_magnetgeo import Assembly
+        >>> site = Assembly.from_yaml("site_config.yaml")
+        >>> result = Assembly_Gmsh("", site, "facility_model", is2D=False)
         >>> print(result.channels)
         {
             'Bitter_Stack': ['B1_Cooling', 'B2_Cooling'],
             'SC_Coil': ['SC1_Channel'],
             'Insert': ['H1_Cooling', ...]
         }
-    
+
     Notes:
         - Processes each magnet via Magnet_Gmsh()
         - Maintains spatial relationships between magnets
         - channels returned as dict for complex site structure
         - Suitable for multi-magnet facilities
-    
+
     See Also:
         Magnet_Gmsh: Individual magnet processing
-        python_magnetgeo.MSite: Source site class
+        python_magnetgeo.Assembly: Source site class
     """
 
-    logger.info(f"Loading MSite geometry: {cad.name}")
-    logger.debug(f"MSite_Gmsh: gname={gname}, is2D={is2D}")
-    # logger.debug("MSite Channels:", cad.get_channels())
+    logger.info(f"Loading Assembly geometry: {cad.name}")
+    logger.debug(f"Assembly_Gmsh: gname={gname}, is2D={is2D}")
+    # logger.debug("Assembly Channels:", cad.get_channels())
 
     solid_names = []
     Channels = cad.get_channels("")
@@ -575,8 +576,19 @@ def MSite_Gmsh(
         solid_names += _res.solid_names
 
     logger.debug(f"Channels: {Channels}")
-    logger.debug(f"MSite_Gmsh: {cad.name} processed [{len(solid_names)} solids]")
+    logger.debug(f"Assembly_Gmsh: {cad.name} processed [{len(solid_names)} solids]")
     return GeometryLoadResult(solid_names=solid_names, channels=Channels, isolants=Isolants)
+
+
+def MSite_Gmsh(
+    mname: str, cad: Assembly.Assembly, gname: str, is2D: bool, verbose: bool = False
+) -> GeometryLoadResult:
+    warnings.warn(
+        "MSite_Gmsh() is deprecated, use Assembly_Gmsh() instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return Assembly_Gmsh(mname, cad, gname, is2D, verbose)
 
 action_dict = {
     Bitter.Bitter: {"run": Bitter_Gmsh, "msg": "Bitter"},
@@ -585,7 +597,7 @@ action_dict = {
     Supras.Supras: {"run": Supras_Gmsh, "msg": "Supras"},
     Helix.Helix: {"run": Helix_Gmsh, "msg": "Helix"},
     Insert.Insert: {"run": Insert_Gmsh, "msg": "Insert"},
-    MSite.MSite: {"run": MSite_Gmsh, "msg": "MSite"},
+    Assembly.Assembly: {"run": Assembly_Gmsh, "msg": "Assembly"},
 }
 
 def loadcfg(
@@ -616,7 +628,7 @@ def loadcfg(
             - channels (dict | list): Cooling channel definitions. Format
                 depends on geometry type:
                 - list: For simple geometries (Bitter, Supra, Insert, Helix)
-                - dict: For complex assemblies (MSite)
+                - dict: For complex assemblies (Assembly)
                 - []: Empty list if geometry has no channels
     
     Raises:
@@ -634,7 +646,7 @@ def loadcfg(
         >>> print(f"Cooling channels: {channels}")
         Cooling channels: ['H1_Cooling', 'H2_Cooling', ..., 'Ring1_Channel']
         
-        >>> # Load a complex MSite
+        >>> # Load a complex Assembly
         >>> solids, channels = loadcfg("facility.yaml", "facility", is2D=False, verbose=True)
         >>> print(type(channels))
         <class 'dict'>

@@ -10,7 +10,7 @@ from pathlib import Path
 
 # Load Modules for geometrical Objects
 from python_magnetgeo.Insert import Insert
-from python_magnetgeo.MSite import MSite
+from python_magnetgeo.Assembly import Assembly
 from python_magnetgeo.Bitter import Bitter
 from python_magnetgeo.Supra import Supra
 from python_magnetgeo.Bitters import Bitters
@@ -27,7 +27,7 @@ from ..logging_config import get_logger
 logger = get_logger(__name__)
 
 
-ObjectType = MSite | Bitters | Supras | Insert | Bitter | Supra | Screen | Helix | Ring
+ObjectType = Assembly | Bitters | Supras | Insert | Bitter | Supra | Screen | Helix | Ring
 
 
 class MeshAxiData(YAMLObjectBase):
@@ -121,8 +121,8 @@ class MeshAxiData(YAMLObjectBase):
         logger.debug(f"mname={mname}, Air={Air}, workingDir={workingDir}")
         mesh_dict = {}
 
-        if isinstance(Object, MSite):
-            logger.debug(f"Creating MeshAxiData for MSite {Object.name}")
+        if isinstance(Object, Assembly):
+            logger.debug(f"Creating MeshAxiData for Assembly {Object.name}")
             for magnet in Object.magnets:
                 _tmp = self.default(magnet.name, magnet, (), workingDir)
                 mesh_dict.update(_tmp)

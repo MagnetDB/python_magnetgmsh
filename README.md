@@ -160,7 +160,7 @@ The following geometry types from `python_magnetgeo` are supported:
 | `Bitters` | Multiple Bitter plates |
 | `Supra` | Superconducting coil |
 | `Supras` | Multiple superconducting coils |
-| `MSite` | Measurement site configuration |
+| `Assembly` | Measurement site configuration |
 
 ## API Breaking Changes
 
@@ -213,7 +213,7 @@ isolants = result.isolants
 - `Bitters_Gmsh()`
 - `Supras_Gmsh()`
 - `Magnet_Gmsh()`
-- `MSite_Gmsh()`
+- `Assembly_Gmsh()`
 
 #### 4. Error Handling Required
 
@@ -235,10 +235,28 @@ except ValidationError as e:
 
 ```python
 # Will raise ValueError if geometry type not in:
-# Bitter, Bitters, Supra, Supras, Helix, Insert, MSite
+# Bitter, Bitters, Supra, Supras, Helix, Insert, Assembly
 ```
 
 **Migration**: Ensure your geometry types are supported or handle the exception.
+
+#### 6. `MSite` renamed to `Assembly`
+
+**Deprecated** (not yet removed): `python_magnetgeo`'s `MSite` class was renamed to `Assembly`.
+`python_magnetgmsh.cfg.MSite_Gmsh()` and the `python_magnetgmsh.axi.MSite` module still work but
+emit a `DeprecationWarning` and forward to `Assembly_Gmsh()` / `python_magnetgmsh.axi.Assembly`.
+They will be removed in a future major version.
+
+```python
+# Deprecated:
+from python_magnetgmsh.cfg import MSite_Gmsh
+
+# Use instead:
+from python_magnetgmsh.cfg import Assembly_Gmsh
+```
+
+**Migration**: Replace `MSite_Gmsh` with `Assembly_Gmsh` and `python_magnetgmsh.axi.MSite` imports
+with `python_magnetgmsh.axi.Assembly`.
 
 ### Migration Checklist
 
@@ -247,6 +265,7 @@ except ValidationError as e:
 - [ ] Update code to use `GeometryLoadResult` objects
 - [ ] Add `try/except` blocks for `ValidationError`
 - [ ] Handle `ValueError` for unsupported geometry types
+- [ ] Replace deprecated `MSite_Gmsh()` / `axi.MSite` with `Assembly_Gmsh()` / `axi.Assembly`
 - [ ] Test all mesh generation workflows
 
 ### Quick Migration Example
@@ -286,7 +305,7 @@ The following features are planned for future releases:
 - [ ] Add an order for Meshing, Use lc from dict to set mesh carac on box not using surface id (in case lc different from surface)
 - [ ] Add option to load mesh carac from yaml file
 - [ ] Make algo2d, algo3d choices enum
-- [ ] Add Screens support to MSite
+- [ ] Add Screens support to Assembly
 - [ ] Fix mesh generation in CLI (Axi only)
 - [ ] Fix 3D mesh in XAO format
 - [ ] Create proper boundary conditions for Supra structures

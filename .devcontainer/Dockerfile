@@ -57,14 +57,15 @@ RUN apt-get update \
     && ssh-keyscan github.com >> ~$USERNAME/.ssh/known_hosts \
     && chown -R $USERNAME.$USER_GID ~$USERNAME/.ssh
 
-# install prerequistes from Lncmi debian repo
-RUN apt update \
-    && apt-get install -y lsb-release \
-    && apt-get install -y debian-keyring \
-    && cp /usr/share/keyrings/debian-maintainers.gpg /etc/apt/trusted.gpg.d \
-    && echo "deb http://euler.lncmig.local/~christophe.trophime@LNCMIG.local/debian/ $(lsb_release -cs) main" > /etc/apt/sources.list.d/lncmi.list \
-    && apt update \
-    && apt-get -y install python3-magnetgeo
+# Install python_magnetgeo from the git submodule into a dedicated virtualenv
+# in the user's home (replaces the python3-magnetgeo debian package so the
+# container tracks the same branch as the repo's python_magnetgeo submodule)
+COPY python_magnetgeo /tmp/python_magnetgeo
+RUN python3 -m venv /home/$USERNAME/magnetgeo-venv \
+    && /home/$USERNAME/magnetgeo-venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /home/$USERNAME/magnetgeo-venv/bin/pip install --no-cache-dir /tmp/python_magnetgeo \
+    && rm -rf /tmp/python_magnetgeo \
+    && chown -R $USERNAME:$USER_GID /home/$USERNAME/magnetgeo-venv
 
 # Install latest gmsh dev version (support for BoundingBox) ?
 RUN apt-get -y install libglu1-mesa libfltk-gl1.3
@@ -88,10 +89,14 @@ RUN echo '[ ! -z "$TERM" -a -r /etc/motd ] && cat /etc/issue && cat /etc/motd' \
     = Python MagnetRun Docker container                               =\n\
     ===================================================================\n\
     \n\
-    * To create the virtual env:\n\
+    * python_magnetgeo (from the python_magnetgeo submodule) is preinstalled\n\
+    in ~/magnetgeo-venv, active by default on login shells.\n\
+    \n\
+    * To create your own virtual env for this project:\n\
     python -m venv ./magnetgmsh-env\n\
     * To start the virtual env:\n\
     source ./magnetgmsh-env/bin/activate\n\
+    (then: pip install -e ../python_magnetgeo to reuse the submodule checkout)\n\
     \n\
     * To quit the virtual env:\n\
     deactivate\n"\
@@ -100,6 +105,7 @@ RUN echo '[ ! -z "$TERM" -a -r /etc/motd ] && cat /etc/issue && cat /etc/motd' \
 # Switch to USERNAME
 USER ${USERNAME}
 ENV HOME=/home/feelpp
+ENV PATH="/home/${USERNAME}/magnetgeo-venv/bin:${PATH}"
 
 # set alias, OpenMP Threads and OpenBLAS (threads should be 1 to ensure performance)
 RUN echo "alias cp='cp -i'" > $HOME/.bash_aliases && \

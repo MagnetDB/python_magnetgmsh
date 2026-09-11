@@ -16,7 +16,10 @@ if [ ! -d $VENVDIR ]; then
       pip install black
    fi
    . $VENVDIR/bin/activate
-   python -m pip install -e
+   if [ -f ./python_magnetgeo/pyproject.toml ]; then
+      python -m pip install -e ./python_magnetgeo
+   fi
+   python -m pip install -e .
    deactivate
 fi
 

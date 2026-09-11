@@ -73,7 +73,7 @@ from python_magnetgeo import (
     Supra,
     Supras,
     Screen,
-    MSite,
+    Assembly,
 )  # For type checking only
 
 from .argparse_utils import (
@@ -286,7 +286,7 @@ def main():
         Screen.Screen: ".axi.Screen",
         Supras.Supras: ".axi.Supras",
         Bitters.Bitters: ".axi.Bitters",
-        MSite.MSite: ".axi.MSite",
+        Assembly.Assembly: ".axi.Assembly",
     }
     from importlib import import_module
 
