@@ -3,6 +3,9 @@
 __author__ = """Christophe Trophime"""
 __email__ = "christophe.trophime@lncmi.cnrs.fr"
 
+# Import logging configuration for easy access
+#from .logging_config import setup_logging, get_logger
+
 # Version is read from package metadata (defined in pyproject.toml)
 # This ensures a single source of truth for the version number
 try:

@@ -214,7 +214,7 @@ def gmsh_bcs(
     # get BC ids
     gmsh.option.setNumber("Geometry.OCCBoundsUseStl", 1)
 
-    bcs_defs = {
+    bcs_defs: dict[str, list[float] | list[list[float]]] = {
         f"{prefix}HP": [Bitter.r[0], Bitter.z[0], Bitter.r[-1], Bitter.z[0]],
         f"{prefix}BP": [Bitter.r[0], Bitter.z[-1], Bitter.r[-1], Bitter.z[-1]],
     }

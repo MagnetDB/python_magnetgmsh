@@ -70,7 +70,7 @@ def gmsh_bcs(Screen: Screen, ids: tuple, debug: bool = False) -> dict:
     # get BC ids
     gmsh.option.setNumber("Geometry.OCCBoundsUseStl", 1)
 
-    bcs_defs = {
+    bcs_defs: dict[str, list[float] | list[list[float]]] = {
         f"{Screen.name}_HP": [Screen.r[0], Screen.z[0], Screen.r[-1], Screen.z[0]],
         f"{Screen.name}_BP": [Screen.r[0], Screen.z[-1], Screen.r[-1], Screen.z[-1]],
         f"{Screen.name}_Rint": [Screen.r[0], Screen.z[0], Screen.r[0], Screen.z[1]],
