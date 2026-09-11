@@ -40,16 +40,24 @@ See Also:
     - python_magnetgeo.Insert: Insert assembly definitions
 """
 
-from dataclasses import dataclass, field
-from typing import List, Dict, Union, Optional
 import logging
 import warnings
-
+from dataclasses import dataclass, field
+from typing import Optional, Union
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
-from python_magnetgeo import Insert, Helix, Bitter, Bitters, Supra, Supras, Screen, Assembly  # For type checking only
+
+from python_magnetgeo import (  # For type checking only
+    Assembly,
+    Bitter,
+    Bitters,
+    Helix,
+    Insert,
+    Supra,
+    Supras,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -82,9 +90,9 @@ class GeometryLoadResult:
         ['B1_CoolingSlits', 'B1_Tierod']
     """
     name: Optional[str] = None
-    solid_names: List[str] = field(default_factory=list)
-    channels: Optional[Union[Dict, List]] = None
-    isolants: Optional[Union[Dict, List]] = None
+    solid_names: list[str] = field(default_factory=list)
+    channels: Optional[Union[dict, list]] = None
+    isolants: Optional[Union[dict, list]] = None
 
 def Supra_Gmsh(
     mname: str, cad: Supra.Supra, gname: str, is2D: bool, verbose: bool = False
@@ -392,7 +400,7 @@ def Bitters_Gmsh(
         Bitter_Gmsh: Individual plate processing
         python_magnetgeo.Bitters: Source collection class
     """
-    logger.info(f"Loading Bitters geometry collection")
+    logger.info("Loading Bitters geometry collection")
     logger.debug(f"Bitters_Gmsh: mname={mname}, gname={gname}, is2D={is2D}")
     solid_names = []
     prefix = ""
@@ -439,7 +447,7 @@ def Supras_Gmsh(
     See Also:
         Supra_Gmsh: Individual coil processing
     """
-    logger.info(f"Loading Supras geometry collection")
+    logger.info("Loading Supras geometry collection")
     logger.debug(f"Supras_Gmsh: mname={mname}, gname={gname}, is2D={is2D}")
     solid_names = []
     channels = []
@@ -455,7 +463,6 @@ def Supras_Gmsh(
     return GeometryLoadResult(solid_names=solid_names, channels=channels, isolants=isolants)
 
 
-from python_magnetgeo.utils import getObject
 
 def Magnet_Gmsh(
     mname: str, cad: Union[Bitters.Bitters, Supras.Supras, Insert.Insert], gname: str, is2D: bool, verbose: bool = False
@@ -672,9 +679,6 @@ def loadcfg(
     logger.info(f"Loading configuration: {cfgfile}")
     logger.debug(f"loadcfg: gname={gname}, is2D={is2D}")
 
-    solid_names = []
-    Channels = None
-
     try:
         cad = getObject(cfgfile)
         logger.info(f"Loaded {type(cad).__name__}: {cad.name}")
@@ -689,7 +693,7 @@ def loadcfg(
     if type(cad) not in action_dict:
         raise ValueError(
             f"Unsupported geometry type: {type(cad).__name__}. "
-            f"Supported types: {', '.join(cls.__name__ for cls in action_dict.keys())}"
+            f"Supported types: {', '.join(cls.__name__ for cls in action_dict)}"
         )
     result = action_dict[type(cad)]["run"](mname, cad, gname, is2D, verbose)
     logger.debug(f"Loader results: {len(result.solid_names)} solids, {len(result.channels) if result.channels else 0} channels")

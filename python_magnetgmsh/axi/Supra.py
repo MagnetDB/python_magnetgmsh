@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 """
 Provides definition for Supra:
@@ -10,14 +9,13 @@ Provides definition for Supra:
 """
 
 import gmsh
-
+from python_magnetgeo.enums import DetailLevel
 from python_magnetgeo.Supra import Supra
 from python_magnetgeo.SupraStructure import HTSInsert
-from python_magnetgeo.enums import DetailLevel
 
-from ..mesh.bcs import create_bcs
-from .SupraStructure import insert_ids, insert_bcs
 from ..logging_config import get_logger
+from ..mesh.bcs import create_bcs
+from .SupraStructure import insert_bcs, insert_ids
 
 logger = get_logger(__name__)
 
@@ -55,7 +53,7 @@ def gmsh_ids(Supra: Supra, AirData: tuple, Thickslit: bool = False, debug: bool 
             (r0_air, z0_air, dr_air, dz_air) = gmsh_air(Supra, AirData)
             A_id = gmsh.model.occ.addRectangle(r0_air, z0_air, 0, dr_air, dz_air)
 
-            ov, ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, _id)])
+            _ov, _ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, _id)])
             # need to account for changes
             gmsh.model.occ.synchronize()
             Air_data = (A_id, dr_air, z0_air, dz_air)
@@ -135,7 +133,7 @@ def gmsh_bcs(
         # call gmsh for struct
         defs = insert_bcs(nougat, mname, Supra.detail, ids, debug)
 
-    for key in bcs_defs:
-        defs[key] = create_bcs(key, bcs_defs[key], 1)
+    for key, value in bcs_defs.items():
+        defs[key] = create_bcs(key, value, 1)
 
     return defs

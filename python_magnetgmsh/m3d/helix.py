@@ -1,15 +1,16 @@
-import sys
-import gmsh
-import math
 import logging
-from typing import Dict, List, Tuple, Optional
+import math
+import sys
+from typing import Optional
+
+import gmsh
+
+# For type checking only
+from python_magnetgeo.Helix import Helix as HelixConfig
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
-
-# For type checking only
-from python_magnetgeo.Helix import Helix as HelixConfig
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,7 @@ class Helix:
         self.npts = 20
         self.z_offset = 0
 
-    def create_helix_sections(self) -> List[int]:
+    def create_helix_sections(self) -> list[int]:
         """Create the helix cross-sections along the spline.
 
         Returns:
@@ -99,7 +100,7 @@ class Helix:
                 gmsh.model.occ.translate(ov, 0, 0, z)
                 gmsh.model.occ.synchronize()
 
-                curvelooptags, curvetags = gmsh.model.occ.getCurveLoops(ov[0][1])
+                _curvelooptags, curvetags = gmsh.model.occ.getCurveLoops(ov[0][1])
                 # logger.debug(f'curvetags: {curvetags}, count: {len(curvetags)}')
                 wire = gmsh.model.occ.addCurveLoop(curvetags[0])
                 logger.debug(f"\twire: {wire}, theta={theta*180/math.pi} deg, z={z} mm")
@@ -118,7 +119,7 @@ class Helix:
         gmsh.model.occ.translate(ov, 0, 0, z)
         gmsh.model.occ.synchronize()
 
-        curvelooptags, curvetags = gmsh.model.occ.getCurveLoops(ov[0][1])
+        _curvelooptags, curvetags = gmsh.model.occ.getCurveLoops(ov[0][1])
         # logger.debug(f'curvetags: {curvetags}, count: {len(curvetags)}')
         wire = gmsh.model.occ.addCurveLoop(curvetags[0])
         # logger.debug(f'wire: {wire}')
@@ -132,7 +133,7 @@ class Helix:
 
         return sections
 
-    def add_edm_start_hole(self, hcut) -> Tuple[List, Optional[Tuple]]:
+    def add_edm_start_hole(self, hcut) -> tuple[list, Optional[tuple]]:
         """Add EDM wire start hole to helix geometry.
 
         Args:
@@ -181,7 +182,7 @@ class Helix:
 
         return [ncut], hcut_bbox
 
-    def add_edm_hole(self, hcut: List) -> Tuple[List, Optional[Tuple]]:
+    def add_edm_hole(self, hcut: list) -> tuple[list, Optional[tuple]]:
         """Add EDM wire hole to helix geometry.
 
         Args:
@@ -229,7 +230,7 @@ class Helix:
 
         return [ncut], hcut_bbox
 
-    def generate(self, ignore_ids: List[int] = []) -> List[int]:
+    def generate(self, ignore_ids: list[int] = []) -> list[int]:
         """Generate the helix geometry.
 
         Returns:
@@ -323,7 +324,7 @@ class Helix:
 
         return volume_ids
 
-    def create_physical_groups(self, volume_ids: List[int], prefix=""):
+    def create_physical_groups(self, volume_ids: list[int], prefix=""):
         """Create physical groups for the helix."""
         if len(volume_ids) < 2:
             logger.warning(
@@ -372,7 +373,7 @@ class Helix:
 
         return bcs_names
 
-    def classify_boundaries(self, volume_ids: List[int], bcs: Dict, interface: List[int]) -> Dict:
+    def classify_boundaries(self, volume_ids: list[int], bcs: dict, interface: list[int]) -> dict:
         """Classify boundaries by their geometric type.
 
         Args:
@@ -401,8 +402,8 @@ class Helix:
         return bcs_type
 
     def create_boundary_groups(
-        self, volume_ids: List[int], bcs: Dict, bcs_type: Dict, interface: List[int], prefix=""
-    ) -> Dict:
+        self, volume_ids: list[int], bcs: dict, bcs_type: dict, interface: list[int], prefix=""
+    ) -> dict:
         """Create physical groups for boundaries.
 
         Args:

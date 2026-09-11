@@ -56,36 +56,37 @@ Author: Christophe Trophime <christophe.trophime@lncmi.cnrs.fr>
 """
 
 import argparse
-import sys
-import os
 import logging
+import os
+import sys
 
 import gmsh
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
+
 from python_magnetgeo import (
-    Insert,
-    Helix,
+    Assembly,
     Bitter,
     Bitters,
+    Helix,
+    Insert,
+    Screen,
     Supra,
     Supras,
-    Screen,
-    Assembly,
 )  # For type checking only
 
 from .argparse_utils import (
-    add_common_args,
-    add_wd_arg,
-    add_show_arg,
     add_algo2d_arg,
-    add_scaling_arg,
+    add_common_args,
     add_lc_arg,
+    add_scaling_arg,
+    add_show_arg,
+    add_wd_arg,
 )
 from .logging_config import setup_logging
-from .mesh.axi import get_allowed_algo, gmsh_msh, gmsh_cracks
+from .mesh.axi import get_allowed_algo, gmsh_cracks, gmsh_msh
 
 logger = logging.getLogger(__name__)
 
@@ -306,7 +307,7 @@ def main():
     logger.debug(f"Generated geometry IDs for {Object.name}")
 
     prefix = ""
-    bcs = MyObject.gmsh_bcs(Object, prefix, ids, args.thickslit, args.debug)
+    MyObject.gmsh_bcs(Object, prefix, ids, args.thickslit, args.debug)
     logger.debug("Generated boundary conditions")
 
     # TODO set mesh characteristics here

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 """
 Deprecated: use python_magnetgmsh.axi.Assembly instead.

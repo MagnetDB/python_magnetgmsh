@@ -1,26 +1,27 @@
+import logging
 import os
 import sys
-import logging
 
 import gmsh
+from python_magnetgeo.Contour2D import Contour2D
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
+
 from python_magnetgeo import (
     Bitter,
 )  # For type checking only
-from python_magnetgeo.Contour2D import Contour2D
 
 from ..argparse_utils import (
-    add_common_args,
-    add_wd_arg,
-    add_show_arg,
     add_algo2d_arg,
+    add_common_args,
     add_scaling_arg,
+    add_show_arg,
+    add_wd_arg,
 )
+from ..mesh.axi import MeshAlgo2D, get_allowed_algo
 from ..utils.lists import flatten
-from ..mesh.axi import get_allowed_algo, MeshAlgo2D
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def gmsh2D_ids(Bitter: Bitter.Bitter, AirData: tuple, debug: bool = False) -> tu
     """
     logger.info("Creating Bitter 2D quarter geometry")
 
-    from math import pi, cos, sin
+    from math import cos, pi, sin
 
     theta = pi / 2
     if Bitter.tierod:
@@ -230,13 +231,13 @@ def gmsh2D_ids(Bitter: Bitter.Bitter, AirData: tuple, debug: bool = False) -> tu
     slit_names = flatten(names)
     logger.debug(f"slit_names: {len(slit_names)} names, {len(holes)} slits")
     hole_ids = []
-    for i in range(0, len(holes)):
+    for i in range(len(holes)):
         _ids = create_bcgroup(cad[0][0][1], holes[i], slit_names[i])
         hole_ids.append(_ids)
 
     logger.debug(f"tierod_names: {len(tnames)} names, {len(tierods)} tierods")
     tierod_ids = []
-    for i in range(0, len(tierods)):
+    for i in range(len(tierods)):
         _ids = create_bcgroup(cad[0][0][1], tierods[i], tnames[i])
         tierod_ids.append(_ids)
 

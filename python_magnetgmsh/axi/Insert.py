@@ -3,20 +3,17 @@
 
 """defines Insert structure"""
 
+import gmsh
+from numpy import ndarray
 from python_magnetgeo.Insert import Insert
 
-import gmsh
-from .Helix import gmsh_ids as helix_ids
-from .Helix import gmsh_bcs as helix_bcs
-from .Ring import gmsh_ids as ring_ids
-from .Ring import gmsh_bcs as ring_bcs
-
+from ..logging_config import get_logger
 from ..mesh.bcs import create_bcs
 from ..utils.lists import flatten
-
-from numpy import ndarray
-
-from ..logging_config import get_logger
+from .Helix import gmsh_bcs as helix_bcs
+from .Helix import gmsh_ids as helix_ids
+from .Ring import gmsh_bcs as ring_bcs
+from .Ring import gmsh_ids as ring_ids
 
 logger = get_logger(__name__)
 
@@ -169,7 +166,7 @@ def gmsh_ids(Insert: Insert, AirData: tuple, Thickslit: bool = False, debug: boo
         flat_list = flatten(H_ids)
         flat_list += R_ids
 
-        ov, ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, i) for i in flat_list])
+        _ov, _ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, i) for i in flat_list])
         gmsh.model.occ.synchronize()
 
         # need to account for changes
@@ -255,8 +252,8 @@ def gmsh_bcs(
             [0, z0_air + dz_air, dr_air, z0_air + dz_air],
         ]
 
-    for key in bcs_defs:
-        defs[key] = create_bcs(key, bcs_defs[key], 1)
+    for key, value in bcs_defs.items():
+        defs[key] = create_bcs(key, value, 1)
     gmsh.model.occ.synchronize()
 
     # Group bcs by Channels

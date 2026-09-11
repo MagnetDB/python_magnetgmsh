@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 import re
+
 import gmsh
 from python_magnetgeo.Bitter import Bitter
-from ..mesh.bcs import create_bcs
 
-from ..utils.lists import flatten
 from ..logging_config import get_logger
+from ..mesh.bcs import create_bcs
+from ..utils.lists import flatten
 
 logger = get_logger(__name__)
 
@@ -94,7 +94,7 @@ def gmsh_ids(Bitter: Bitter, AirData: tuple, thickslit: bool = False, debug: boo
 
             domain = [(2, i) for i in gmsh_ids]
             cuts = [(1, i) for i in gmsh_cracks]
-            o, m = gmsh.model.occ.fragment(domain, cuts)
+            _o, m = gmsh.model.occ.fragment(domain, cuts)
             gmsh.model.occ.synchronize()
 
         else:
@@ -113,7 +113,7 @@ def gmsh_ids(Bitter: Bitter, AirData: tuple, thickslit: bool = False, debug: boo
                 gmsh_slits.append(_id)
             print(f"gmsh_slits {len(gmsh_slits)}=", gmsh_slits)
 
-            o, m = gmsh.model.occ.cut(
+            _o, m = gmsh.model.occ.cut(
                 [(2, _id) for _id in gmsh_ids],
                 [(2, _id) for _id in gmsh_slits + gmsh_tierod],
                 removeObject=True,
@@ -150,7 +150,7 @@ def gmsh_ids(Bitter: Bitter, AirData: tuple, thickslit: bool = False, debug: boo
         (r0_air, z0_air, dr_air, dz_air) = gmsh_air(Bitter, AirData)
         _id = gmsh.model.occ.addRectangle(r0_air, z0_air, 0, dr_air, dz_air)
 
-        ov, ovv = gmsh.model.occ.fragment([(2, _id)], [(2, i) for i in flatten(gmsh_ids)])
+        _ov, _ovv = gmsh.model.occ.fragment([(2, _id)], [(2, i) for i in flatten(gmsh_ids)])
         gmsh.model.occ.synchronize()
         Air_data = (_id, dr_air, z0_air, dz_air)
 

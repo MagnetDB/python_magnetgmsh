@@ -3,12 +3,14 @@
 
 """defines Bitter Insert structure"""
 
+from importlib import import_module
+
 from python_magnetgeo.Bitter import Bitter
 from python_magnetgeo.Bitters import Bitters
-from ..utils.lists import flatten
-from ..mesh.bcs import create_bcs
-from importlib import import_module
+
 from ..logging_config import get_logger
+from ..mesh.bcs import create_bcs
+from ..utils.lists import flatten
 
 logger = get_logger(__name__)
 
@@ -57,7 +59,7 @@ def gmsh_ids(
     # Now create air
     Air_data = ()
     if AirData:
-        ([r_min, r_max], [z_min, z_max]) = Bitters.boundingBox()
+        ([_r_min, r_max], [z_min, z_max]) = Bitters.boundingBox()
         r0_air = 0
         dr_air = r_max * AirData[0]
         z0_air = z_min * AirData[1]
@@ -67,7 +69,7 @@ def gmsh_ids(
         flat_list = flatten(gmsh_ids)
         print(f"flat_list: {flat_list}")
 
-        ov, ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, j) for j in flat_list])
+        _ov, _ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, j) for j in flat_list])
         """
         print(f'Air fragment map: A_id={A_id}')
         print("fragment produced surfaces:")
@@ -139,8 +141,8 @@ def gmsh_bcs(
             [0, z0_air + dz_air, dr_air, z0_air + dz_air],
         ]
 
-    for key in bcs_defs:
-        defs[key] = create_bcs(key, bcs_defs[key], 1)
+    for key, value in bcs_defs.items():
+        defs[key] = create_bcs(key, value, 1)
 
     gmsh.model.occ.synchronize()
 

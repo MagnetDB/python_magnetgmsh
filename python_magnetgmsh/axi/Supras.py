@@ -2,12 +2,12 @@
 # encoding: UTF-8
 
 """defines Supra Insert structure"""
-import yaml
 
 from python_magnetgeo.Supra import Supra
 from python_magnetgeo.Supras import Supras
-from ..utils.lists import flatten
+
 from ..logging_config import get_logger
+from ..utils.lists import flatten
 
 logger = get_logger(__name__)
 
@@ -36,8 +36,9 @@ def gmsh_ids(Supras: Supras, AirData: tuple, thickslit: bool = False, debug: boo
     """
     create gmsh geometry
     """
-    import gmsh
     from importlib import import_module
+
+    import gmsh
 
     gmsh_ids = []
 
@@ -81,7 +82,7 @@ def gmsh_ids(Supras: Supras, AirData: tuple, thickslit: bool = False, debug: boo
                             flat_list.append(item)
             """
 
-        ov, ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, j) for j in flat_list])
+        _ov, _ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, j) for j in flat_list])
         gmsh.model.occ.synchronize()
         Air_data = (A_id, dr_air, z0_air, dz_air)
 
@@ -92,15 +93,13 @@ def gmsh_bcs(Supras, mname: str, ids: tuple, thickslit: bool = False, debug: boo
     """
     retreive ids for bcs in gmsh geometry
     """
-    import gmsh
     from importlib import import_module
 
     logger.debug(f"Creating boundary conditions for Supras: {Supras.name}")
-    (gmsh_ids, gmsh_bc_ids, Air_data) = ids
+    (gmsh_ids, _gmsh_bc_ids, _Air_data) = ids
     # logger.debug("Supras/gmsh_bcs:", ids)
 
     defs = {}
-    bcs_defs = {}
 
     num = 0
     for i, magnet in enumerate(Supras.magnets):

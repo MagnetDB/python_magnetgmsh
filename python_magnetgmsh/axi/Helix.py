@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 """
 Provides definition for Helix:
@@ -9,13 +8,12 @@ Provides definition for Helix:
 * Model 3D: actual 3D CAD
 * Shape: definition of Shape eventually added to the helical cut
 """
+import gmsh
 from python_magnetgeo.Chamfer import Chamfer
 from python_magnetgeo.Helix import Helix
 
-import gmsh
-
-from ..mesh.bcs import create_bcs
 from ..logging_config import get_logger
+from ..mesh.bcs import create_bcs
 
 logger = get_logger(__name__)
 
@@ -151,7 +149,7 @@ def gmsh_ids(Helix: Helix, AirData: tuple, debug: bool = False) -> tuple:
         dz_air = abs(Helix.z[0] - Helix.z[1]) * AirData[1]
         _id = gmsh.model.occ.addRectangle(r0_air, z0_air, 0, dr_air, dz_air)
 
-        ov, ovv = gmsh.model.occ.fragment([(2, _id)], [(2, i) for i in gmsh_ids])
+        _ov, _ovv = gmsh.model.occ.fragment([(2, _id)], [(2, i) for i in gmsh_ids])
         gmsh.model.occ.synchronize()
         return (gmsh_ids, (_id, dr_air, z0_air, dz_air))
 
@@ -168,7 +166,7 @@ def gmsh_bcs(Helix: Helix, mname: str, ids: tuple, debug: bool = False) -> dict:
     """
     # print(f"Helix/gmsh_ids: ids={ids}")
     defs = {}
-    (H_ids, Air_data) = ids
+    (H_ids, _Air_data) = ids
 
     prefix = ""
     if mname:
@@ -215,7 +213,7 @@ def gmsh_bcs(Helix: Helix, mname: str, ids: tuple, debug: bool = False) -> dict:
         f"{prefix}rExt": [rext_range[0], zmin, rext_range[1], zmax],
     }
 
-    for key in bcs_defs:
-        defs[key] = create_bcs(key, bcs_defs[key], 1)
+    for key, value in bcs_defs.items():
+        defs[key] = create_bcs(key, value, 1)
 
     return defs

@@ -1,9 +1,9 @@
 import os
+from collections import OrderedDict
 
 import gmsh
-
 import xmltodict
-from collections import OrderedDict
+
 from ..logging_config import get_logger
 
 logger = get_logger(__name__)

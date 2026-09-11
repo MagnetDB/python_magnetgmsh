@@ -2,11 +2,12 @@
 
 """
 
-from typing import Union
 import logging
-
 import re
+from typing import Union
+
 import gmsh
+
 from ..utils.lists import flatten
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,7 @@ def create_physicalgroups(
         logger.debug(f"Total excluded tags: {len(excluded_tags)}")
         logger.debug("Setting physical groups for dict_stags")
         for sname, values in dict_tags.items():
-            if not sname in excluded_tags:
+            if sname not in excluded_tags:
                 _ids = flatten([stags[s] for s in values])
                 logger.debug(f"Creating physical group: {sname} with {len(_ids)} elements")
                 pgrp = gmsh.model.addPhysicalGroup(
@@ -79,15 +80,15 @@ def create_physicalgroups(
     if is2D:
         sdim = GeomParams["Solid"][0]
 
-    for vname in vtags:
-        pgrp = gmsh.model.addPhysicalGroup(vdim, vtags[vname], name=vname)
-        logger.debug(f"Volume group {vname}: {len(vtags[vname])} elements, pgrp={pgrp}")
+    for vname, vtag_ids in vtags.items():
+        pgrp = gmsh.model.addPhysicalGroup(vdim, vtag_ids, name=vname)
+        logger.debug(f"Volume group {vname}: {len(vtag_ids)} elements, pgrp={pgrp}")
 
     logger.debug("Setting physical groups for surface tags (excluding excluded tags)")
-    for sname in stags:
-        if not sname in excluded_tags:
-            pgrp = gmsh.model.addPhysicalGroup(sdim, stags[sname], name=sname)
-            logger.debug(f"Surface group {sname}: {len(stags[sname])} elements, pgrp={pgrp}")
+    for sname, stag_ids in stags.items():
+        if sname not in excluded_tags:
+            pgrp = gmsh.model.addPhysicalGroup(sdim, stag_ids, name=sname)
+            logger.debug(f"Surface group {sname}: {len(stag_ids)} elements, pgrp={pgrp}")
 
     logger.info("Physical groups created:")
     vGroups = gmsh.model.getPhysicalGroups()
@@ -97,7 +98,6 @@ def create_physicalgroups(
         namGroup = gmsh.model.getPhysicalName(dimGroup, tagGroup)
         logger.debug(f"  {namGroup} (dim={dimGroup})")
 
-    pass
 
 
 def create_physicalbcs(
@@ -130,7 +130,7 @@ def create_physicalbcs(
         return re.search(regexp, name)
 
     if groupCoolingChannels:
-        logger.debug(f"Grouping cooling channels")
+        logger.debug("Grouping cooling channels")
         if isinstance(Channels, dict):
             logger.debug(f"Processing channels from dict with {len(Channels)} keys")
             for key in Channels:
@@ -172,10 +172,10 @@ def create_physicalbcs(
     logger.debug(f"BC tags: {list(bctags.keys())}")
     logger.debug(f"Excluded tags: {exclude_tags}")
     logger.debug("Creating physical groups...")
-    for bctag in bctags:
-        if not bctag in exclude_tags:
-            pgrp = gmsh.model.addPhysicalGroup(GeomParams["Face"][0], bctags[bctag])
+    for bctag, bctag_ids in bctags.items():
+        if bctag not in exclude_tags:
+            pgrp = gmsh.model.addPhysicalGroup(GeomParams["Face"][0], bctag_ids)
             gmsh.model.setPhysicalName(GeomParams["Face"][0], pgrp, bctag)
-            logger.debug(f"BC group {bctag}: {len(bctags[bctag])} elements, pgrp={pgrp}")
+            logger.debug(f"BC group {bctag}: {len(bctag_ids)} elements, pgrp={pgrp}")
 
     logger.info("Physical boundary conditions created")

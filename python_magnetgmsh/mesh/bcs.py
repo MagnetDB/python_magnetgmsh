@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 import gmsh
+
 from ..logging_config import get_logger
 
 logger = get_logger(__name__)

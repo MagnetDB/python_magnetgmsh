@@ -4,17 +4,18 @@
 """Enable to define mesh hypothesis (aka params) for Gmsh surfacic and volumic meshes"""
 import re
 
+from python_magnetgeo.Assembly import Assembly
+from python_magnetgeo.base import YAMLObjectBase
+from python_magnetgeo.Bitter import Bitter
+from python_magnetgeo.Bitters import Bitters
+from python_magnetgeo.Helix import Helix
+
 # Load Modules for geometrical Objects
 from python_magnetgeo.Insert import Insert
-from python_magnetgeo.Assembly import Assembly
-from python_magnetgeo.Bitter import Bitter
-from python_magnetgeo.Supra import Supra
-from python_magnetgeo.Bitters import Bitters
-from python_magnetgeo.Supras import Supras
-from python_magnetgeo.Screen import Screen
 from python_magnetgeo.Ring import Ring
-from python_magnetgeo.Helix import Helix
-from python_magnetgeo.base import YAMLObjectBase
+from python_magnetgeo.Screen import Screen
+from python_magnetgeo.Supra import Supra
+from python_magnetgeo.Supras import Supras
 
 from ..logging_config import get_logger
 
@@ -280,6 +281,7 @@ class MeshData(YAMLObjectBase):
         Save mesh_dict to YAML file using proper YAML serialization with tags
         """
         from pathlib import Path
+
         import yaml
 
         if filename is None:
@@ -297,6 +299,7 @@ class MeshData(YAMLObjectBase):
 
 def createMeshData(prefix: str, Object, filename: str, AirData: tuple, algo2d: str, algo3d: str):
     import os
+
     from python_magnetgeo.utils import ObjectLoadError
 
     logger.info(f"Loading/creating MeshData: {filename}")

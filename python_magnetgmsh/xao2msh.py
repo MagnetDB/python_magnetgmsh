@@ -109,7 +109,13 @@ def main():
     parser_adapt = subparsers.add_parser("adapt", help="adapt help")
 
     # Import after creating parser to avoid circular imports
-    from .argparse_utils import add_algo2d_arg, add_algo3d_arg, add_scaling_arg, add_lc_arg, add_show_arg
+    from .argparse_utils import (
+        add_algo2d_arg,
+        add_algo3d_arg,
+        add_lc_arg,
+        add_scaling_arg,
+        add_show_arg,
+    )
     
     add_algo2d_arg(parser_mesh, get_allowed_algo2D())
     add_algo3d_arg(parser_mesh, get_allowed_algo3D())

@@ -1,15 +1,15 @@
-import sys
-import gmsh
-import math
 import logging
-from typing import List, Tuple
+import math
+import sys
+
+import gmsh
+
+# For type checking only
+from python_magnetgeo.Ring import Ring as RingConfig
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
-
-# For type checking only
-from python_magnetgeo.Ring import Ring as RingConfig
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class Ring:
         self.physical_groups = {}
         self.eps = 1.0e-3
 
-    def create_single_slit(self, angular_length_rad: float) -> List[Tuple]:
+    def create_single_slit(self, angular_length_rad: float) -> list[tuple]:
         """Create a single slit geometry.
 
         Args:
@@ -77,7 +77,7 @@ class Ring:
 
         return slit
 
-    def add_fillets_to_slit(self, slit: List[Tuple], angular_length_rad: float) -> List[Tuple]:
+    def add_fillets_to_slit(self, slit: list[tuple], angular_length_rad: float) -> list[tuple]:
         """Add fillets to slit edges.
 
         Args:
@@ -118,7 +118,7 @@ class Ring:
 
         return outDimTags
 
-    def generate(self) -> List[int]:
+    def generate(self) -> list[int]:
         """Generate the ring geometry.
 
         Returns:
@@ -175,7 +175,7 @@ class Ring:
 
         return volume_ids
 
-    def create_physical_groups(self, volume_ids: List[int], prefix=""):
+    def create_physical_groups(self, volume_ids: list[int], prefix=""):
         """Create physical groups for the ring."""
         if len(volume_ids) == 0:
             print(f"  Warning: No volumes for {self.config.name}")
@@ -190,7 +190,7 @@ class Ring:
         # create surface physical groups
         self.create_boundary_groups(volume_ids, prefix=prefix)
 
-    def create_boundary_groups(self, volume_ids: List[int], prefix=""):
+    def create_boundary_groups(self, volume_ids: list[int], prefix=""):
         """Create physical groups for ring boundaries."""
         # TODO retreive BCs as a dict: entries are bcnames and values gmsh physical_surface_id and surfaces_ids
         print(f"\n=== Creating Ring Boundary Physical Groups for {self.config.name} ===")

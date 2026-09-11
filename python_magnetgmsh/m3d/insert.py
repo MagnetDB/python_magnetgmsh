@@ -5,28 +5,28 @@ This module manages complex geometries composed of multiple helix and ring compo
 The Insert class reads a JSON configuration and creates all components.
 """
 
-import gmsh
 import argparse
 import logging
 import sys
-from typing import List, Any
+from typing import Any
+
+import gmsh
+
+# For type checking only
+from python_magnetgeo.Insert import Insert as InsertConfig
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
 
-from ..argparse_utils import add_wd_arg, add_algo2d_arg, add_algo3d_arg, add_show_arg
-
-# For type checking only
-from python_magnetgeo.Insert import Insert as InsertConfig
-
+from ..argparse_utils import add_algo2d_arg, add_algo3d_arg, add_show_arg, add_wd_arg
 from .helix import Helix
 from .ring import Ring
 
 logger = logging.getLogger(__name__)
 
 
-def flatten_list(nested_list: List[List[Any]]) -> List[Any]:
+def flatten_list(nested_list: list[list[Any]]) -> list[Any]:
     """Flatten a nested list into a single list."""
     return [item for sublist in nested_list for item in sublist]
 
@@ -81,7 +81,6 @@ class Insert:
             # logger.debug(f'R[{i+1}]: {ring_id}')
 
             # position ring on z (ring(i): Helix(i) to Helix(i+1) )
-            h = self.helices[i].config.nturns * self.helices[i].config.pitch
             _z = 0
             if i % 2 == 0:
                 _z = self.helices[i].config.z2
@@ -108,7 +107,7 @@ class Insert:
         helices_dimtags = [(3, id) for id in flatten_list(helices_ids)]
         rings_dimtags = [(3, id) for id in flatten_list(rings_ids)]
         # logger.debug(f'helices_dimtags: {helices_dimtags},  rings_dimtags: {rings_dimtags}')
-        outDimTags, outDimTagsMap = gmsh.model.occ.fragment(
+        _outDimTags, outDimTagsMap = gmsh.model.occ.fragment(
             helices_dimtags, rings_dimtags, removeObject=False, removeTool=False
         )
         # logger.debug(f"fragment: outDimTags={outDimTags}, outDimTagsMap={outDimTagsMap}")
@@ -126,7 +125,6 @@ class Insert:
                     children_dict[parent[1]].append(child[1])
         logger.debug(f"children_dict: {children_dict}")
 
-        cyl_children_id = [dimtag[1] for dimtag in outDimTagsMap[0]]
         # get volume ids - see fragment_geometry in helix_restructured
         # logger.debug('done')
 
@@ -155,7 +153,7 @@ class Insert:
         return helices_ids, rings_ids  # , children_dict
 
     def create_physical_groups(
-        self, helices_ids: List[List[int]], rings_ids: List[List[int]]
+        self, helices_ids: list[list[int]], rings_ids: list[list[int]]
     ):  # , children_dict   ):
         """Create physical groups for all components."""
         print("\n=== Creating Physical Groups for Insert ===")
@@ -189,8 +187,8 @@ class Insert:
     # def generate_mesh(self, helices_ids: List[List[int]], rings_ids: List[List[int]], children_dict, mesh_size: Optional[float] = None):
     def generate_mesh(
         self,
-        helices_ids: List[List[int]],
-        rings_ids: List[List[int]],
+        helices_ids: list[list[int]],
+        rings_ids: list[list[int]],
     ):
         """Generate mesh for the entire insert.
 

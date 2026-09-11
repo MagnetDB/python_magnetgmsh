@@ -1,26 +1,27 @@
+import logging
 import os
 import sys
-import logging
 
 import gmsh
+from python_magnetgeo.Contour2D import Contour2D
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
 from python_magnetgeo.validation import ValidationError
+
 from python_magnetgeo import (
     Bitter,
 )  # For type checking only
-from python_magnetgeo.Contour2D import Contour2D
 
 from ..argparse_utils import (
-    add_common_args,
-    add_wd_arg,
-    add_show_arg,
     add_algo2d_arg,
+    add_common_args,
     add_scaling_arg,
+    add_show_arg,
+    add_wd_arg,
 )
+from ..mesh.axi import MeshAlgo2D, get_allowed_algo
 from ..utils.lists import flatten
-from ..mesh.axi import get_allowed_algo, MeshAlgo2D
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def gmsh2D_ids(Bitter: Bitter.Bitter, AirData: tuple, debug: bool = False) -> tu
     """
     logger.info("Creating Bitter 2D geometry")
 
-    from math import pi, cos, sin
+    from math import cos, pi, sin
 
     theta = 2 * pi / 32.0
     if Bitter.tierod:

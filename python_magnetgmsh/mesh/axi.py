@@ -1,7 +1,8 @@
 import re
-
 from math import copysign
+
 import gmsh
+
 from ..axi.MeshAxiData import MeshAxiData
 from ..logging_config import get_logger
 
@@ -392,7 +393,6 @@ def gmsh_msh(
 
     gmsh.model.mesh.generate(meshdim)
 
-    pass
 
 
 def gmsh_cracks(debug: bool = False):
@@ -423,4 +423,3 @@ def gmsh_cracks(debug: bool = False):
             gmsh.plugin.run("Crack")
     """ """
 
-    pass

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 """
 Provides definition for Screen:
 
 * Geom data: r, z
 """
+import gmsh
 from python_magnetgeo.Screen import Screen
 
-import gmsh
 from ..mesh.bcs import create_bcs
 
 
@@ -43,7 +42,7 @@ def gmsh_ids(Screen: Screen, AirData: tuple, debug: bool = False) -> tuple:
         dz_air = (Screen.z[1] - Screen.z[0]) * AirData[1]
         A_id = gmsh.model.occ.addRectangle(r0_air, z0_air, 0, dr_air, dz_air)
 
-        ov, ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, _id)])
+        _ov, _ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, _id)])
         # need to account for changes
         gmsh.model.occ.synchronize()
         return (_id, (A_id, dr_air, z0_air, dz_air))
@@ -94,7 +93,7 @@ def gmsh_bcs(Screen: Screen, ids: tuple, debug: bool = False) -> dict:
             [0, z0_air + dz_air, dr_air, z0_air + dz_air],
         ]
 
-    for key in bcs_defs:
-        defs[key] = create_bcs(key, bcs_defs[key], 1)
+    for key, value in bcs_defs.items():
+        defs[key] = create_bcs(key, value, 1)
 
     return defs

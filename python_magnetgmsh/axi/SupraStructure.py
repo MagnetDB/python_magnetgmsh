@@ -3,17 +3,15 @@ Define HTS insert geometry
 """
 
 import gmsh
-from python_magnetgeo.SupraStructure import HTSInsert
-from python_magnetgeo.hts.tape import tape
-from python_magnetgeo.hts.pancake import pancake
-from python_magnetgeo.hts.isolation import isolation
-from python_magnetgeo.hts.dblpancake import dblpancake
-
-
 from python_magnetgeo.enums import DetailLevel
-from ..utils.lists import flatten
+from python_magnetgeo.hts.dblpancake import dblpancake
+from python_magnetgeo.hts.isolation import isolation
+from python_magnetgeo.hts.pancake import pancake
+from python_magnetgeo.hts.tape import tape
+from python_magnetgeo.SupraStructure import HTSInsert
 
 from ..logging_config import get_logger
+from ..utils.lists import flatten
 
 logger = get_logger(__name__)
 
@@ -134,7 +132,6 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
     n_dp = len(HTSInsert.dblpancakes)
 
     if detail == DetailLevel.NONE:
-        #
         id = gmsh.model.occ.addRectangle(
             HTSInsert.r0, y0, 0, (HTSInsert.r1 - HTSInsert.r0), HTSInsert.getH()
         )
@@ -148,7 +145,7 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
             dz_air = (2 * abs(y0)) * AirData[1]
 
             A_id = gmsh.model.occ.addRectangle(r0_air, z0_air, 0, dr_air, dz_air)
-            ov, ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, id)])
+            _ov, _ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, id)])
             gmsh.model.occ.synchronize()
 
             Air_data = (A_id, dr_air, z0_air, dz_air)
@@ -191,12 +188,12 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
                             # )
 
                             if j >= 1:
-                                ov, ovv = gmsh.model.occ.fragment([(2, p[0])], [(2, i_ids[j - 1])])
+                                _ov, _ovv = gmsh.model.occ.fragment([(2, p[0])], [(2, i_ids[j - 1])])
                                 gmsh.model.occ.synchronize()
                             if j < n_dp - 1:
-                                ov, ovv = gmsh.model.occ.fragment([(2, p[1])], [(2, i_ids[j])])
+                                _ov, _ovv = gmsh.model.occ.fragment([(2, p[1])], [(2, i_ids[j])])
                                 gmsh.model.occ.synchronize()
-                            ov, ovv = gmsh.model.occ.fragment([(2, dp[-1])], [(2, p[0]), (2, p[1])])
+                            _ov, _ovv = gmsh.model.occ.fragment([(2, dp[-1])], [(2, p[0]), (2, p[1])])
                             gmsh.model.occ.synchronize()
 
                         else:
@@ -219,9 +216,9 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
                                     # print(
                                     #     f"ids/chunk[j={j}, x={x}, x+step={x+step}]: flat_p0"
                                     # )
-                                    ov, ovv = gmsh.model.occ.fragment(
+                                    _ov, _ovv = gmsh.model.occ.fragment(
                                         [(2, i_ids[j - 1])],
-                                        [(2, l) for l in flat_p0[x : x + step]],
+                                        [(2, tag) for tag in flat_p0[x : x + step]],
                                     )
                                     gmsh.model.occ.synchronize()
 
@@ -234,9 +231,9 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
                                     # print(
                                     #     f"ids/chunk[j={j}, x={x}, x+step={x+step}]: flat_p1"
                                     # )
-                                    ov, ovv = gmsh.model.occ.fragment(
+                                    _ov, _ovv = gmsh.model.occ.fragment(
                                         [(2, i_ids[j])],
-                                        [(2, l) for l in flat_p1[x : x + step]],
+                                        [(2, tag) for tag in flat_p1[x : x + step]],
                                     )
                                     gmsh.model.occ.synchronize()
                             for k in range(start, end, step):
@@ -244,20 +241,20 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
                                 # print(
                                 #     f"dp/chunk[j={j}, x={x}, x+step={x+step}]: flat_p1"
                                 # )
-                                ov, ovv = gmsh.model.occ.fragment(
+                                _ov, _ovv = gmsh.model.occ.fragment(
                                     [(2, dp[-1])],
-                                    [(2, l) for l in flat_p1]
-                                    + [(2, l) for l in flat_p1[x : x + step]],
+                                    [(2, tag) for tag in flat_p1]
+                                    + [(2, tag) for tag in flat_p1[x : x + step]],
                                 )
                                 gmsh.model.occ.synchronize()
 
             else:
                 # detail == dblpancake
                 if j >= 1:
-                    ov, ovv = gmsh.model.occ.fragment([(2, dp)], [(2, i_ids[j - 1])])
+                    _ov, _ovv = gmsh.model.occ.fragment([(2, dp)], [(2, i_ids[j - 1])])
                     gmsh.model.occ.synchronize()
                 if j < n_dp - 1:
-                    ov, ovv = gmsh.model.occ.fragment([(2, dp)], [(2, i_ids[j])])
+                    _ov, _ovv = gmsh.model.occ.fragment([(2, dp)], [(2, i_ids[j])])
                     gmsh.model.occ.synchronize()
 
         # Now create air
@@ -273,7 +270,7 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
 
             # TODO fragment _id with dp_ids, i_ids
             for j, i_dp in enumerate(i_ids):
-                ov, ovv = gmsh.model.occ.fragment([(2, _id)], [(2, i_dp)])
+                _ov, _ovv = gmsh.model.occ.fragment([(2, _id)], [(2, i_dp)])
                 gmsh.model.occ.synchronize()
 
             for j, dp in enumerate(dp_ids):
@@ -289,14 +286,14 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
                     for k in range(start, end, step):
                         x = k
                         print(f"chunk[j={j}, x={x}, x+step={x+step}]: flat_dp")
-                        ov, ovv = gmsh.model.occ.fragment(
-                            [(2, _id)], [(2, l) for l in flat_dp[x : x + step]]
+                        _ov, _ovv = gmsh.model.occ.fragment(
+                            [(2, _id)], [(2, tag) for tag in flat_dp[x : x + step]]
                         )
                         gmsh.model.occ.synchronize()
                 else:
                     # detail == dblpancake
                     print(f"HTSInsert with Air: dp[{j}] dp={dp}")
-                    ov, ovv = gmsh.model.occ.fragment([(2, _id)], [(2, dp)])
+                    _ov, _ovv = gmsh.model.occ.fragment([(2, _id)], [(2, dp)])
                     gmsh.model.occ.synchronize()
                     # ov, ovv = gmsh.model.occ.fragment([(2, _id)], [(2, i) for i in i_ids])
 
@@ -360,13 +357,13 @@ def insert_bcs(
                 for t in dp[0][0]:
                     # print("p0:", t)
                     if isinstance(t, list):
-                        for l, t_id in enumerate(t):
+                        for sc_idx, t_id in enumerate(t):
                             ps = gmsh.model.addPhysicalGroup(2, [t_id[0]])
-                            gmsh.model.setPhysicalName(2, ps, f"{prefix}sc{l}_p0_dp{i}")
-                            defs[f"{prefix}sc{l}_p0_dp{i}"] = ps
+                            gmsh.model.setPhysicalName(2, ps, f"{prefix}sc{sc_idx}_p0_dp{i}")
+                            defs[f"{prefix}sc{sc_idx}_p0_dp{i}"] = ps
                             ps = gmsh.model.addPhysicalGroup(2, [t_id[1]])
-                            gmsh.model.setPhysicalName(2, ps, f"{prefix}du{l}_p0_dp{i}")
-                            defs[f"{prefix}du{l}_p0_dp{i}"] = ps
+                            gmsh.model.setPhysicalName(2, ps, f"{prefix}du{sc_idx}_p0_dp{i}")
+                            defs[f"{prefix}du{sc_idx}_p0_dp{i}"] = ps
                     else:
                         ps = gmsh.model.addPhysicalGroup(2, [t])
                         gmsh.model.setPhysicalName(2, ps, f"{prefix}mandrin_p0_dp{i}")
@@ -375,13 +372,13 @@ def insert_bcs(
                 for t in dp[0][1]:
                     # print("p1:", t)
                     if isinstance(t, list):
-                        for l, t_id in enumerate(t):
+                        for sc_idx, t_id in enumerate(t):
                             ps = gmsh.model.addPhysicalGroup(2, [t_id[0]])
-                            gmsh.model.setPhysicalName(2, ps, f"{prefix}sc{l}_p1_dp{i}")
-                            defs[f"{prefix}sc{l}_p1_dp{i}"] = ps
+                            gmsh.model.setPhysicalName(2, ps, f"{prefix}sc{sc_idx}_p1_dp{i}")
+                            defs[f"{prefix}sc{sc_idx}_p1_dp{i}"] = ps
                             ps = gmsh.model.addPhysicalGroup(2, [t_id[1]])
-                            gmsh.model.setPhysicalName(2, ps, f"{prefix}du{l}_p1_dp{i}")
-                            defs[f"{prefix}du{l}_p1_dp{i}"] = ps
+                            gmsh.model.setPhysicalName(2, ps, f"{prefix}du{sc_idx}_p1_dp{i}")
+                            defs[f"{prefix}du{sc_idx}_p1_dp{i}"] = ps
                     else:
                         ps = gmsh.model.addPhysicalGroup(2, [t])
                         gmsh.model.setPhysicalName(2, ps, f"{prefix}mandrin_p{1}_dp{i}")
@@ -476,15 +473,15 @@ def insert_bcs(
                 dp_i = dp.isolation
                 tape = dp.pancake.tape
                 r0 = p.getR0()
-                for l in range(p.getN()):
-                    bcs_defs[f"{prefix}sc{l}_p0_dp{i}_rInt"] = [
+                for sc_idx in range(p.getN()):
+                    bcs_defs[f"{prefix}sc{sc_idx}_p0_dp{i}_rInt"] = [
                         r0,
                         z,
                         r0,
                         (z + tape.getH()),
                     ]
 
-                    bcs_defs[f"{prefix}sc{l}_p0_dp{i}_rExt"] = [
+                    bcs_defs[f"{prefix}sc{sc_idx}_p0_dp{i}_rExt"] = [
                         r0 + tape.getW_Sc(),
                         z,
                         r0 + tape.getW_Sc(),
@@ -517,15 +514,15 @@ def insert_bcs(
                 z += dp_i.getH()
 
                 r0 = p.getR0()
-                for l in range(p.getN()):
-                    bcs_defs[f"{prefix}sc{l}_p1_dp{i}_rInt"] = [
+                for sc_idx in range(p.getN()):
+                    bcs_defs[f"{prefix}sc{sc_idx}_p1_dp{i}_rInt"] = [
                         r0,
                         z,
                         r0,
                         z + tape.getH(),
                     ]
 
-                    bcs_defs[f"{prefix}sc{l}_p1_dp{i}_rExt"] = [
+                    bcs_defs[f"{prefix}sc{sc_idx}_p1_dp{i}_rExt"] = [
                         r0 + tape.getW_Sc(),
                         z,
                         r0 + tape.getW_Sc(),

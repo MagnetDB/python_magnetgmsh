@@ -1,8 +1,9 @@
 import os
 import sys
+
 import gmsh
 
-from ..argparse_utils import add_common_args, add_wd_arg, add_show_arg
+from ..argparse_utils import add_common_args, add_show_arg, add_wd_arg
 
 
 def main():
@@ -24,7 +25,6 @@ def main():
     args = parser.parse_args()
     print(f"Arguments: {args}")
 
-    cwd = os.getcwd()
     if args.wd:
         os.chdir(args.wd)
 

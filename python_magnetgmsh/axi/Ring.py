@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 """
 Provides definition for Ring:
 
 """
-from python_magnetgeo.Ring import Ring
 import gmsh
+from python_magnetgeo.Ring import Ring
+
 from ..mesh.bcs import create_bcs
 
 
@@ -104,7 +104,7 @@ def gmsh_bcs(Ring: Ring, mname: str, hp: bool, y: float, id: int, debug: bool = 
             (y + Ring.z[-1]),
         ]
 
-    for key in bcs_defs:
-        defs[key] = create_bcs(key, bcs_defs[key], 1)
+    for key, value in bcs_defs.items():
+        defs[key] = create_bcs(key, value, 1)
 
     return defs

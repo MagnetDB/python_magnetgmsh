@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding:utf-8 -*-
 
 """
 Provides definition for Site:
@@ -7,17 +6,12 @@ Provides definition for Site:
 """
 
 import gmsh
-import yaml
 
-from python_magnetgeo import Insert
-from python_magnetgeo import Bitter
-from python_magnetgeo import Bitters
-from python_magnetgeo import Supra
-from python_magnetgeo import Supras
-from python_magnetgeo import Screen
+from python_magnetgeo import Bitter, Bitters, Insert, Supra, Supras
+
+from ..logging_config import get_logger
 from ..mesh.bcs import create_bcs
 from ..utils.lists import flatten
-from ..logging_config import get_logger
 
 logger = get_logger(__name__)
 
@@ -67,7 +61,7 @@ def gmsh_ids(Assembly, AirData: tuple, thickslit: bool = False, debug: bool = Fa
     # Now create air
     Air_data = ()
     if AirData:
-        ([r_min, r_max], [z_min, z_max]) = Assembly.boundingBox()
+        ([_r_min, r_max], [z_min, z_max]) = Assembly.boundingBox()
         r0_air = 0
         dr_air = r_max * AirData[0]
         z0_air = z_min * AirData[1]
@@ -107,7 +101,7 @@ def gmsh_ids(Assembly, AirData: tuple, thickslit: bool = False, debug: bool = Fa
         if debug:
             print(f"flat_list={flat_list}")
 
-        ov, ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, j) for j in flat_list])
+        _ov, _ovv = gmsh.model.occ.fragment([(2, A_id)], [(2, j) for j in flat_list])
         gmsh.model.occ.synchronize()
 
         Air_data = (A_id, dr_air, z0_air, dz_air)
@@ -162,7 +156,7 @@ def gmsh_bcs(
             [0, z0_air + dz_air, dr_air, z0_air + dz_air],
         ]
 
-    for key in bcs_defs:
-        defs[key] = create_bcs(key, bcs_defs[key], 1)
+    for key, value in bcs_defs.items():
+        defs[key] = create_bcs(key, value, 1)
 
     return defs

@@ -1,12 +1,13 @@
 # Load Modules for geometrical Objects
-from python_magnetgeo.Insert import Insert
 from python_magnetgeo.Assembly import Assembly
 from python_magnetgeo.Bitter import Bitter
-from python_magnetgeo.Supra import Supra
 from python_magnetgeo.Bitters import Bitters
-from python_magnetgeo.Supras import Supras
-from python_magnetgeo.Screen import Screen
 from python_magnetgeo.Helix import Helix
+from python_magnetgeo.Insert import Insert
+from python_magnetgeo.Screen import Screen
+from python_magnetgeo.Supra import Supra
+from python_magnetgeo.Supras import Supras
+
 from ..logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -19,7 +20,7 @@ def gmsh_air(Object: ObjectType, AirData: tuple) -> tuple:
     create Air box
     """
     if isinstance(Object, Assembly):
-        ([r_min, r_max], [z_min, z_max]) = Object.boundingBox()
+        ([_r_min, r_max], [z_min, z_max]) = Object.boundingBox()
         r0 = 0
         dr = r_max * AirData[0]
         z0 = z_min * AirData[1]

@@ -4,23 +4,22 @@
 """Enable to define mesh hypothesis (aka params) for Gmsh surfacic and volumic meshes"""
 import os
 import re
-import yaml
-
 from pathlib import Path
+
+import yaml
+from python_magnetgeo.Assembly import Assembly
+from python_magnetgeo.base import YAMLObjectBase
+from python_magnetgeo.Bitter import Bitter
+from python_magnetgeo.Bitters import Bitters
+from python_magnetgeo.enums import DetailLevel
+from python_magnetgeo.Helix import Helix
 
 # Load Modules for geometrical Objects
 from python_magnetgeo.Insert import Insert
-from python_magnetgeo.Assembly import Assembly
-from python_magnetgeo.Bitter import Bitter
-from python_magnetgeo.Supra import Supra
-from python_magnetgeo.Bitters import Bitters
-from python_magnetgeo.Supras import Supras
-from python_magnetgeo.Screen import Screen
 from python_magnetgeo.Ring import Ring
-from python_magnetgeo.Helix import Helix
-
-from python_magnetgeo.enums import DetailLevel
-from python_magnetgeo.base import YAMLObjectBase
+from python_magnetgeo.Screen import Screen
+from python_magnetgeo.Supra import Supra
+from python_magnetgeo.Supras import Supras
 
 from ..logging_config import get_logger
 

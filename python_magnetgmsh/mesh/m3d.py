@@ -1,7 +1,8 @@
 import gmsh
+
+from ..logging_config import get_logger
 from ..m3d.MeshData import MeshData
 from ..mesh.axi import MeshAlgo2D
-from ..logging_config import get_logger
 
 logger = get_logger(__name__)
 
@@ -61,9 +62,6 @@ def gmsh_msh(
     Origin = gmsh.model.occ.addPoint(0, 0, 0, lcar1)
     gmsh.model.occ.synchronize()
 
-    # add Points
-    EndPoints_tags = [Origin]
-
     gmsh.model.mesh.setSize(gmsh.model.getEntities(0), lcar1)
 
     # -clscale 0.01 Set mesh element size factor (Mesh.MeshSizeFactor)
@@ -71,4 +69,3 @@ def gmsh_msh(
     # -clcurv value Compute mesh element size from curvature, with value the target number of elements per 2*pi radians (Mesh.MeshSizeFromCurvature)
     gmsh.model.mesh.generate(meshdim)
 
-    pass
