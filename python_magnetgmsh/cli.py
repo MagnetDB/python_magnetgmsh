@@ -209,14 +209,14 @@ def main():
     gmsh.logger.start()
 
     import_dict = {
-        Helix.Helix: ".axi.Helix",
-        Insert.Insert: ".axi.Insert",
-        Bitter.Bitter: ".axi.Bitter",
-        Supra.Supra: ".axi.Supra",
-        Screen.Screen: ".axi.Screen",
-        Supras.Supras: ".axi.Supras",
-        Bitters.Bitters: ".axi.Bitters",
-        Assembly.Assembly: ".axi.Assembly",
+        Helix: ".axi.Helix",
+        Insert: ".axi.Insert",
+        Bitter: ".axi.Bitter",
+        Supra: ".axi.Supra",
+        Screen: ".axi.Screen",
+        Supras: ".axi.Supras",
+        Bitters: ".axi.Bitters",
+        Assembly: ".axi.Assembly",
     }
     from importlib import import_module
 

@@ -358,12 +358,26 @@ mypy python_magnetgmsh
 ### Running Test Suites
 
 ```bash
-# Run main test suite
+# Run main test suite (Axi CAD + mesh generation)
 ./testsuite.sh
+
+# Run 2D Bitter test suite
+./testsuite2D.sh
 
 # Run XAO test suite
 ./testsuite-xao.sh
 ```
+
+If `python -m` fails to find `python_magnetgeo` when run from the repo root
+(can happen when `python_magnetgeo` is checked out as a nested git
+submodule, shadowing the installed package), pass `-P` to isolate `cwd` from
+`sys.path`:
+
+```bash
+./testsuite.sh -P
+```
+
+Run any script with `-h`/`--help` for the full list of options.
 
 ### Contribution Guidelines
 

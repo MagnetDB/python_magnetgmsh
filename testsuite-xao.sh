@@ -4,9 +4,10 @@
 # set -euo pipefail
 #TODO: make optionnal set -x
 
-TestYAML="/data/geometries"
-TestWD="/data/cad"
+TestYAML="${TestYAML:-/data/geometries}"
+TestWD="${TestWD:-/data/cad}"
 DEBUG=""
+PYFLAGS=""
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -22,12 +23,18 @@ while [[ $# -gt 0 ]]; do
             DEBUG="--debug"
             shift
             ;;
+        -P)
+            PYFLAGS="-P"
+            shift
+            ;;
         -h|--help)
             echo "Usage: $0 [OPTIONS]"
             echo "Options:"
-            echo "  --yaml PATH   Path to YAML directory (default: /data/geometries)"
-            echo "  --wd PATH     Working directory (default: /data/cad)"
+            echo "  --yaml PATH   Path to YAML directory (default: /data/geometries, override via TestYAML env var)"
+            echo "  --cad PATH    Working directory (default: /data/cad, override via TestWD env var)"
             echo "  --debug       Enable debug mode"
+            echo "  -P            Run python with -P (isolate cwd from sys.path; needed if"
+            echo "                python -m fails to find python_magnetgeo from the repo root)"
             exit 0
             ;;
         *)
@@ -78,7 +85,7 @@ echo "Axi Mesh generation with Gmsh"
 for test in ${TestsAxi}; do
     echo -en "${test} : "
     if [ -f "${TestWD}"/"${test}-Axi.xao" ]; then  
-        python -m python_magnetgmsh.xao2msh "${test}-Axi.xao" --geo "${TestYAML}/${test}.yaml" --wd "${TestWD}" mesh --group CoolingChannels > "${test}-xao_mesh.log" 2>&1
+        python ${PYFLAGS} -m python_magnetgmsh.xao2msh "${test}-Axi.xao" --geo "${TestYAML}/${test}.yaml" --wd "${TestWD}" mesh --group CoolingChannels > "${test}-xao_mesh.log" 2>&1
         status=$?
         if [ "$status" != "0" ]; then
 	        echo_failure
@@ -95,7 +102,7 @@ echo "Axi Mesh generation with Gmsh (with Air)"
 for test in ${TestsAxi}; do
     echo -en "${test} : " 
     if [ -f "${TestWD}"/"${test}-Axi_withAir.xao" ]; then  
-        python -m python_magnetgmsh.xao2msh "${test}-Axi_withAir.xao" --geo "${TestYAML}/${test}.yaml" --wd "${TestWD}" mesh --group CoolingChannels > "${test}-xao_withAir_mesh.log" 2>&1
+        python ${PYFLAGS} -m python_magnetgmsh.xao2msh "${test}-Axi_withAir.xao" --geo "${TestYAML}/${test}.yaml" --wd "${TestWD}" mesh --group CoolingChannels > "${test}-xao_withAir_mesh.log" 2>&1
         status=$?
         if [ "$status" != "0" ]; then
 	        echo_failure

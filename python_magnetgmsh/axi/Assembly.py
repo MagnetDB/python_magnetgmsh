@@ -16,11 +16,11 @@ from ..utils.lists import flatten
 logger = get_logger(__name__)
 
 import_dict = {
-    Insert.Insert: ".axi.Insert",
-    Bitter.Bitter: ".axi.Bitter",
-    Bitters.Bitters: ".axi.Bitters",
-    Supra.Supra: ".axi.Supra",
-    Supras.Supras: ".axi.Supras",
+    Insert: ".axi.Insert",
+    Bitter: ".axi.Bitter",
+    Bitters: ".axi.Bitters",
+    Supra: ".axi.Supra",
+    Supras: ".axi.Supras",
 }
 
 

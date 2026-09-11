@@ -5,7 +5,8 @@
 #TODO: make optionnal set -x
 
 DEBUG=""
-TestWD="/data/geometries"
+PYFLAGS=""
+TestWD="${TestWD:-/data/geometries}"
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -13,6 +14,21 @@ while [[ $# -gt 0 ]]; do
         --debug)
             DEBUG="--debug"
             shift
+            ;;
+        -P)
+            PYFLAGS="-P"
+            shift
+            ;;
+        -h|--help)
+            echo "Usage: $0 [OPTIONS] [TestWD]"
+            echo "Options:"
+            echo "  TestWD        Working directory containing test yaml files"
+            echo "                (default: /data/geometries, override via TestWD env var or this argument)"
+            echo "  --debug       Enable debug mode"
+            echo "  -P            Run python with -P (isolate cwd from sys.path; needed if"
+            echo "                python -m fails to find python_magnetgeo from the repo root)"
+            echo "  -h, --help    Show this help message"
+            exit 0
             ;;
         *)
             TestWD="$1"
@@ -54,7 +70,7 @@ for test in ${TestsAxi}; do
         echo -e "\033[33mSKIPPED\033[39m (file not found)"
         continue
     fi
-    python -m python_magnetgmsh.cli ${test}.yaml --wd ${TestWD} --thickslit > ${test}_gmsh.log 2>&1
+    python ${PYFLAGS} -m python_magnetgmsh.cli "${test}.yaml" --wd "${TestWD}" --thickslit > "${test}_gmsh.log" 2>&1
     status=$?
     if [ "$status" != "0" ]; then
 	    echo_failure
@@ -71,7 +87,7 @@ for test in ${TestsAxi}; do
         echo -e "\033[33mSKIPPED\033[39m (file not found)"
         continue
     fi
-    python -m python_magnetgmsh.cli ${test}.yaml --wd ${TestWD} --thickslit --air 10 6 > ${test}_withAir_gmsh.log 2>&1
+    python ${PYFLAGS} -m python_magnetgmsh.cli "${test}.yaml" --wd "${TestWD}" --thickslit --air 10 6 > "${test}_withAir_gmsh.log" 2>&1
     status=$?
     if [ "$status" != "0" ]; then
 	    echo_failure
@@ -88,7 +104,7 @@ for test in ${TestsAxi}; do
         echo -e "\033[33mSKIPPED\033[39m (file not found)"
         continue
     fi
-    python -m python_magnetgmsh.cli ${test}.yaml --wd ${TestWD} --thickslit --mesh > ${test}_mesh_gmsh.log 2>&1
+    python ${PYFLAGS} -m python_magnetgmsh.cli "${test}.yaml" --wd "${TestWD}" --thickslit --mesh > "${test}_mesh_gmsh.log" 2>&1
     status=$?
     if [ "$status" != "0" ]; then
 	    echo_failure
@@ -105,7 +121,7 @@ for test in ${TestsAxi}; do
         echo -e "\033[33mSKIPPED\033[39m (file not found)"
         continue
     fi
-    python -m python_magnetgmsh.cli ${test}.yaml --wd ${TestWD} --thickslit --air 10 6 --mesh > ${test}_withAir_mesh_gmsh.log 2>&1
+    python ${PYFLAGS} -m python_magnetgmsh.cli "${test}.yaml" --wd "${TestWD}" --thickslit --air 10 6 --mesh > "${test}_withAir_mesh_gmsh.log" 2>&1
     status=$?
     if [ "$status" != "0" ]; then
 	    echo_failure

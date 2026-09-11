@@ -5,7 +5,8 @@
 #TODO: make optionnal set -x
 
 DEBUG=""
-TestWD="/data/geometries"
+PYFLAGS=""
+TestWD="${TestWD:-/data/geometries}"
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -13,6 +14,21 @@ while [[ $# -gt 0 ]]; do
         --debug)
             DEBUG="--debug"
             shift
+            ;;
+        -P)
+            PYFLAGS="-P"
+            shift
+            ;;
+        -h|--help)
+            echo "Usage: $0 [OPTIONS] [TestWD]"
+            echo "Options:"
+            echo "  TestWD        Working directory containing test yaml files"
+            echo "                (default: /data/geometries, override via TestWD env var or this argument)"
+            echo "  --debug       Enable debug mode"
+            echo "  -P            Run python with -P (isolate cwd from sys.path; needed if"
+            echo "                python -m fails to find python_magnetgeo from the repo root)"
+            echo "  -h, --help    Show this help message"
+            exit 0
             ;;
         *)
             TestWD="$1"
@@ -55,7 +71,7 @@ for test in ${Tests2D}; do
         echo -e "\033[33mSKIPPED\033[39m (file not found)"
         continue
     fi
-    python -m python_magnetgmsh.m2d.Bitter2D "${test}.yaml" --wd "${TestWD}" --mesh > "${test}_mesh2D_gmsh.log" 2>&1
+    python ${PYFLAGS} -m python_magnetgmsh.m2d.Bitter2D "${test}.yaml" --wd "${TestWD}" --mesh > "${test}_mesh2D_gmsh.log" 2>&1
     status=$?
     if [ "$status" != "0" ]; then
 	    echo_failure
@@ -67,7 +83,7 @@ done
 
 for test in ${Tests2D}; do
     echo -en "${test} : " 
-    python -m python_magnetgmsh.m2d.Bitter2Dquarter "${test}.yaml" --wd "${TestWD}" --mesh > "${test}_mesh2D_gmsh.log" 2>&1
+    python ${PYFLAGS} -m python_magnetgmsh.m2d.Bitter2Dquarter "${test}.yaml" --wd "${TestWD}" --mesh > "${test}_mesh2D_gmsh.log" 2>&1
     status=$?
     if [ "$status" != "0" ]; then
 	    echo_failure

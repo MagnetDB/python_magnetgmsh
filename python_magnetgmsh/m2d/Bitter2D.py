@@ -80,7 +80,7 @@ def create_contour2d(x: float, y: float, contour2d: Contour2D):
     return _cl
 
 
-def gmsh2D_ids(Bitter: Bitter.Bitter, AirData: tuple, debug: bool = False) -> tuple:
+def gmsh2D_ids(Bitter: Bitter, AirData: tuple, debug: bool = False) -> tuple:
     """Create the Gmsh 2D CAD geometry for one angular sector of a Bitter plate.
 
     Builds a ring sector spanning one tie-rod angular pitch (or a
