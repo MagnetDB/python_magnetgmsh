@@ -117,6 +117,7 @@ magnetgmsh-env*/
 # cad
 *.brep
 *.xao
+!tests/fixtures/*.xao
 *.yaml
 
 *~

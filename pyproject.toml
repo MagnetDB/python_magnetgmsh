@@ -39,6 +39,7 @@ dev = [
     "black>=24.4.0",
     "ruff>=0.16.6",
     "mypy>=1.0",
+    "pre-commit>=3.7.0",
 ]
 docs = [
     "sphinx>=5.0",
@@ -573,6 +574,7 @@ dev-dependencies = [
     "black>=24.4.0",
     "ruff>=0.16.6",
     "mypy>=1.0",
+    "pre-commit>=3.7.0",
 ]
 
 [tool.uv.sources]
