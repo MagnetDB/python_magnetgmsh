@@ -32,23 +32,31 @@ def check_magnetgeo_compatibility():
     Raises
     ------
     RuntimeError
-        If the installed :mod:`python_magnetgeo` version is outside the
+        If :mod:`python_magnetgeo` is not installed (imported as an empty
+        namespace package), if the installed version is outside the
         supported range ``[MIN_MAGNETGEO_VERSION, MAX_MAGNETGEO_VERSION)``,
         or if its version cannot be determined.
     """
+    if getattr(python_magnetgeo, "__spec__", None) is None or python_magnetgeo.__spec__.origin is None:
+        raise RuntimeError(
+            "python_magnetgeo doesn't appear to be installed "
+            "(imported as an empty namespace package) — "
+            "run `pip install ./python_magnetgeo`."
+        )
+
     try:
         from packaging import version
         current = version.parse(python_magnetgeo.__version__)
         min_ver = version.parse(MIN_MAGNETGEO_VERSION)
         max_ver = version.parse(MAX_MAGNETGEO_VERSION)
-        
+
         if not (min_ver <= current < max_ver):
             raise RuntimeError(
                 f"python_magnetgmsh requires python_magnetgeo >={MIN_MAGNETGEO_VERSION},<{MAX_MAGNETGEO_VERSION} "
                 f"but found {python_magnetgeo.__version__}"
             )
-    except ImportError:
-        # packaging not available, do basic string check
+    except (ImportError, AttributeError):
+        # packaging not available, or python_magnetgeo has no __version__
         if not hasattr(python_magnetgeo, '__version__'):
             raise RuntimeError("python_magnetgeo version cannot be determined")
 

@@ -2,15 +2,15 @@
 
 <!--
 [![PyPI version](https://img.shields.io/pypi/v/python_magnetgmsh.svg)](https://pypi.python.org/pypi/python_magnetgmsh)
-[![Build Status](https://img.shields.io/travis/Trophime/python_magnetgmsh.svg)](https://travis-ci.com/Trophime/python_magnetgmsh)
-[![Documentation Status](https://readthedocs.org/projects/python-magnetgmsh/badge/?version=latest)](https://python-magnetgmsh.readthedocs.io/en/latest/?version=latest)
-[![Updates](https://pyup.io/repos/github/Trophime/python_magnetgmsh/shield.svg)](https://pyup.io/repos/github/Trophime/python_magnetgmsh/)
+[![Build Status](https://img.shields.io/travis/MagnetDB/python_magnetgmsh.svg)](https://travis-ci.com/MagnetDB/python_magnetgmsh)
+[![Documentation Status](https://github.com/MagnetDB/python_magnetgmsh/actions/workflows/docs.yml/badge.svg)](https://magnetdb.github.io/python_magnetgmsh/)
+[![Updates](https://pyup.io/repos/github/MagnetDB/python_magnetgmsh/shield.svg)](https://pyup.io/repos/github/MagnetDB/python_magnetgmsh/)
 -->
 
 Python Magnet Gmsh provides tools to create CAD and mesh files using Gmsh for high-field magnet geometries.
 
 - **Free software**: MIT license
-- **Documentation**: https://python-magnetgmsh.readthedocs.io
+- **Documentation**: https://magnetdb.github.io/python_magnetgmsh/
 
 ## Version 0.1.0 - Breaking Changes
 
@@ -45,7 +45,7 @@ pip install python_magnetgmsh
 
 ```bash
 # Clone the repository
-git clone https://github.com/Trophime/python_magnetgmsh.git
+git clone https://github.com/MagnetDB/python_magnetgmsh.git
 cd python_magnetgmsh
 
 # Create virtual environment
@@ -318,7 +318,7 @@ The following features are planned for future releases:
 
 ```bash
 # Clone repository
-git clone https://github.com/Trophime/python_magnetgmsh.git
+git clone https://github.com/MagnetDB/python_magnetgmsh.git
 cd python_magnetgmsh
 
 # Create virtual environment
@@ -391,7 +391,7 @@ When reporting issues, please include:
 
 ## Documentation
 
-Full documentation is available at: https://python-magnetgmsh.readthedocs.io
+Full documentation is available at: https://magnetdb.github.io/python_magnetgmsh/
 
 ### Documentation Contents
 
@@ -432,8 +432,8 @@ This package was created with [Cookiecutter](https://github.com/audreyr/cookiecu
 
 ### Getting Help
 
-- **Documentation**: https://python-magnetgmsh.readthedocs.io
-- **GitHub Issues**: https://github.com/Trophime/python_magnetgmsh/issues
+- **Documentation**: https://magnetdb.github.io/python_magnetgmsh/
+- **GitHub Issues**: https://github.com/MagnetDB/python_magnetgmsh/issues
 - **Email**: christophe.trophime@lncmi.cnrs.fr
 
 ### Professional Support
@@ -454,7 +454,7 @@ If you use python_magnetgmsh in your research, please cite:
   title = {Python Magnet Gmsh},
   version = {0.1.0},
   year = {2025},
-  url = {https://github.com/Trophime/python_magnetgmsh}
+  url = {https://github.com/MagnetDB/python_magnetgmsh}
 }
 ```
 
