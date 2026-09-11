@@ -1,3 +1,6 @@
+# noqa: N999
+"""Merge several 2D Gmsh meshes into one, renumbering entities/groups to avoid tag clashes."""
+
 import os
 import sys
 
@@ -7,9 +10,18 @@ from ..argparse_utils import add_common_args, add_show_arg, add_wd_arg
 
 
 def main():
+    """Merge multiple 2D Gmsh mesh files into a single mesh (CLI entry point).
+
+    Parses command-line arguments, then for each input mesh: opens it,
+    offsets all entity and physical group tags by ``i * 1000`` (where
+    ``i`` is the mesh's 1-based position) to avoid collisions, and
+    writes it to a ``_temp.msh`` file. The renumbered meshes are then
+    merged into one and re-meshed, saved as the concatenation of the
+    input basenames, and the temporary files are deleted. Takes no
+    Python parameters; all inputs come from ``sys.argv``.
+    """
     import argparse
 
-    """Console script for python_magnetgeo."""
     parser = argparse.ArgumentParser()
 
     parser.add_argument(

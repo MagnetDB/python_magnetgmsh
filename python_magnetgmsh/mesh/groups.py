@@ -1,10 +1,9 @@
-"""
+"""Create gmsh physical groups from volume, surface, and boundary tag dictionaries."""
 
-"""
+from __future__ import annotations
 
 import logging
 import re
-from typing import Union
 
 import gmsh
 
@@ -23,8 +22,40 @@ def create_physicalgroups(
     is2D: bool = True,
     debug: bool = False,
 ) -> None:
-    """
-    creates PhysicalVolumes
+    """Create Gmsh physical groups for every volume and (non-excluded) surface tag.
+
+    In 2D mode, surfaces sharing a common prefix before a ``_Slit<n>``
+    suffix are additionally grouped under that prefix name (e.g.
+    ``B1_Slit1``/``B1_Slit2`` contribute to a ``B1`` group) and excluded
+    from their own individual physical group.
+
+    Parameters
+    ----------
+    vtags : dict
+        Mapping of volume name to list of Gmsh entity tags.
+    stags : dict
+        Mapping of surface name to list of Gmsh entity tags.
+    excluded_tags : list
+        Surface names to skip when creating individual physical groups
+        (mutated in place: slit-derived group names are appended to it).
+    GeomParams : dict
+        Mapping with ``"Solid"``/``"Face"`` keys, each
+        ``(dimension, label)``, describing which Gmsh dimension
+        corresponds to volumes and to the boundary/face dimension for
+        the current 2D/3D mode.
+    hideIsolant : bool
+        Not implemented; must be False.
+    groupIsolant : bool
+        Not implemented; must be False.
+    is2D : bool, optional
+        Whether the geometry is 2D axisymmetric.
+    debug : bool, optional
+        Unused directly; kept for interface consistency with the CLI.
+
+    Raises
+    ------
+    RuntimeError
+        If ``hideIsolant`` or ``groupIsolant`` is True (not implemented).
     """
 
     logger.info(f"Creating physical groups (2D mode: {is2D})")
@@ -104,11 +135,46 @@ def create_physicalbcs(
     bctags: dict,
     GeomParams: dict,
     groupCoolingChannels: bool,
-    Channels: Union[list, dict],
+    Channels: list | dict,
     hideIsolant: bool,
     groupIsolant: bool,
     debug: bool = False,
 ) -> None:
+    """Create Gmsh physical groups for boundary condition curve/edge tags.
+
+    Optionally regroups cooling-channel boundary tags (as listed in
+    ``Channels``) into per-channel groups before creating one physical
+    group per remaining entry in ``bctags``.
+
+    Parameters
+    ----------
+    bctags : dict
+        Mapping of boundary condition name to list of Gmsh entity tags;
+        mutated in place (channel-grouped entries are merged and
+        removed).
+    GeomParams : dict
+        Mapping with a ``"Face"`` key, ``(dimension, label)``, giving
+        the Gmsh dimension to create physical groups at.
+    groupCoolingChannels : bool
+        Whether to regroup cooling-channel boundary conditions listed in
+        ``Channels`` into ``<key>_Channel<i>``/``Channel<i>`` groups.
+    Channels : list or dict
+        Cooling channel definitions: a list of channels (each a list of
+        boundary condition names) for simple geometries, or a dict
+        mapping a magnet name to its own such list for composite
+        geometries (e.g. Assembly).
+    hideIsolant : bool
+        Not implemented; must be False.
+    groupIsolant : bool
+        Not implemented; must be False.
+    debug : bool, optional
+        Unused directly; kept for interface consistency with the CLI.
+
+    Raises
+    ------
+    RuntimeError
+        If ``hideIsolant`` or ``groupIsolant`` is True (not implemented).
+    """
     logger.info("Creating physical boundary conditions")
     logger.debug(f"groupCoolingChannels={groupCoolingChannels}, Channels={type(Channels).__name__ if Channels else None}")
 
@@ -123,6 +189,7 @@ def create_physicalbcs(
         raise RuntimeError("groupIsolant not implemented")
 
     def bc_match(name: str, cond: str):
+        """One-liner: check whether ``name`` matches the ``i<Cond>_<n>`` boundary condition pattern."""
         import re
 
         # create regexp from cond

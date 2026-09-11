@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+"""Boundary condition physical group creation from bounding-box queries."""
 
 import gmsh
 
@@ -8,11 +8,21 @@ logger = get_logger(__name__)
 
 
 def minmax(box: list[float], eps: float):
-    """
-    minmax:  add tolerance to Axi bounding box
+    """Expand a 2D (r, z) bounding box by a relative tolerance.
 
-    box: boundingbox as a list [rmin, zmin, rmax, zmax]
-    eps: tolerance
+    Parameters
+    ----------
+    box : list of float
+        ``[rmin, zmin, rmax, zmax]`` [mm].
+    eps : float
+        Relative tolerance applied to each bound (or an absolute
+        ``eps`` [mm] where the corresponding bound is exactly zero).
+
+    Returns
+    -------
+    tuple of float
+        ``(rmin, rmax, zmin, zmax)`` [mm], each pushed outward by
+        ``eps``.
     """
 
     rmin = box[0] * (1 - eps)
@@ -44,20 +54,33 @@ def minmax(box: list[float], eps: float):
 
 
 def create_bcs(name: str, box: list, dim: int = 1, eps: float = 1.0e-6):
-    """
-    create BCs for name
+    """Create a named physical group from all entities inside one or more bounding boxes.
 
-    name:
-    box:
-    dim:
-    eps:
+    Parameters
+    ----------
+    name : str
+        Name for the resulting physical group.
+    box : list of float or list of list of float
+        Either a single ``[rmin, zmin, rmax, zmax]`` [mm] bounding box,
+        or a list of such boxes (their matching entities are merged
+        into one group).
+    dim : int, optional
+        Gmsh entity dimension to search for and group (1 for curves).
+    eps : float, optional
+        Relative tolerance passed to :func:`minmax` when expanding each
+        box.
+
+    Returns
+    -------
+    int
+        Gmsh physical group tag.
     """
 
     print(f"create BCs for {name}", flush=True)
 
     gmsh.model.occ.synchronize()
     ov = []
-    if isinstance(box[0], float) or isinstance(box[0], int):
+    if isinstance(box[0], (float, int)):
         (rmin, rmax, zmin, zmax) = minmax(box, eps)
         ov += gmsh.model.getEntitiesInBoundingBox(rmin, zmin, 0, rmax, zmax, 0, dim)
     else:

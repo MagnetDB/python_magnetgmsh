@@ -1,8 +1,8 @@
-#!/usr/bin/env python3
+"""2D axisymmetric CAD generation for a Assembly (multi-magnet measurement site).
 
-"""
-Provides definition for Site:
-
+Dispatches each magnet in the Assembly to its own ``.axi`` module (Insert,
+Bitter, Bitters, Supra or Supras) via :data:`import_dict`, then optionally
+wraps the whole geometry in a surrounding air domain.
 """
 
 import gmsh
@@ -25,8 +25,21 @@ import_dict = {
 
 
 def gmsh_box(Assembly, debug: bool = False) -> list:
-    """
-    get boundingbox for each channel
+    """Get the cooling-channel bounding boxes for every magnet in the Assembly.
+
+    Parameters
+    ----------
+    Assembly : python_magnetgeo.Assembly.Assembly
+        Assembly geometry whose magnets' channel boxes are collected.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    list
+        One entry per magnet in ``Assembly.magnets``, each the result of
+        that magnet's own ``gmsh_box()`` (a list of
+        ``(bounding_box, characteristic_length)`` pairs).
     """
     print(f"gmsh_box: Assembly={Assembly.name}")
     from importlib import import_module
@@ -42,8 +55,38 @@ def gmsh_box(Assembly, debug: bool = False) -> list:
 
 
 def gmsh_ids(Assembly, AirData: tuple, thickslit: bool = False, debug: bool = False) -> tuple:
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for every magnet in the Assembly.
+
+    Dispatches each magnet to its own ``.axi`` module to build its 2D
+    geometry, then optionally fragments the whole assembly with a
+    surrounding air rectangle.
+
+    Parameters
+    ----------
+    Assembly : python_magnetgeo.Assembly.Assembly
+        Assembly geometry to build.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple to skip air domain generation.
+    thickslit : bool, optional
+        Model cooling slits with actual thickness rather than zero-width
+        cuts.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    tuple
+        ``(gmsh_ids, Air_data)``: ``gmsh_ids`` is a list of each magnet's
+        own ``gmsh_ids()`` result; ``Air_data`` is
+        ``(air_tag, dr_air, z0_air, dz_air)`` if an air domain was
+        created, else an empty tuple.
+
+    Raises
+    ------
+    TypeError
+        If a magnet's geometry IDs are not returned as a tuple while
+        building the air domain fragment list.
     """
     from importlib import import_module
 
@@ -75,7 +118,7 @@ def gmsh_ids(Assembly, AirData: tuple, thickslit: bool = False, debug: bool = Fa
         for sublist in gmsh_ids:
             # print(f"sublist: {sublist}")
             if not isinstance(sublist, tuple):
-                raise Exception(
+                raise TypeError(
                     f"python_magnetgeo/gmsh: flat_list: expect a tuple got a {type(sublist)}"
                 )
             # CHECK THIS?? should be flatten(sublist[0]) only
@@ -116,8 +159,32 @@ def gmsh_bcs(
     thickslit: bool = False,
     debug: bool = False,
 ) -> dict:
-    """
-    retreive ids for bcs in gmsh geometry
+    """Create physical groups for boundary conditions on the Assembly geometry.
+
+    Delegates to each magnet's own ``gmsh_bcs()`` and merges the results,
+    then adds ``ZAxis``/``Infty`` boundary conditions for the air domain
+    if present.
+
+    Parameters
+    ----------
+    Assembly : python_magnetgeo.Assembly.Assembly
+        Assembly geometry whose boundary conditions are created.
+    mname : str
+        Name prefix (currently unused; kept for interface consistency
+        with the other ``.axi`` modules).
+    ids : tuple
+        ``(gmsh_ids, Air_data)`` as returned by :func:`gmsh_ids`.
+    thickslit : bool, optional
+        Model cooling slits with actual thickness rather than zero-width
+        cuts.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of boundary condition / physical group name to its Gmsh
+        physical tag.
     """
     from importlib import import_module
 
@@ -129,13 +196,10 @@ def gmsh_bcs(
     defs = {}
     bcs_defs = {}
 
-    num = 0
-
     for j, magnet in enumerate(Assembly.magnets):
         MyMagnet = import_module(import_dict[type(magnet)], package="python_magnetgmsh")
-        tdefs = MyMagnet.gmsh_bcs(magnet, f"{magnet.name}", gmsh_ids[num], thickslit, debug)
+        tdefs = MyMagnet.gmsh_bcs(magnet, f"{magnet.name}", gmsh_ids[j], thickslit, debug)
         defs.update(tdefs)
-        num += 1
 
     # TODO: add screens
 

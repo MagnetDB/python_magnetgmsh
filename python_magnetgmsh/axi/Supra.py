@@ -1,11 +1,9 @@
-#!/usr/bin/env python3
+"""2D axisymmetric CAD generation for a Supra (superconducting coil).
 
-"""
-Provides definition for Supra:
-
-* Geom data: r, z
-* Model Axi: definition of helical cut (provided from MagnetTools)
-* Model 3D: actual 3D CAD
+If ``Supra.struct`` is unset, the coil is built as a single rectangle
+(``DetailLevel.NONE``). Otherwise, generation is delegated to
+:mod:`~python_magnetgmsh.axi.SupraStructure`, which resolves the detail
+level down to double-pancakes, pancakes, or individual HTS tapes.
 """
 
 import gmsh
@@ -21,8 +19,21 @@ logger = get_logger(__name__)
 
 
 def gmsh_box(Supra: Supra, debug: bool = False) -> list:
-    """
-    get boundingbox for each slit
+    """Get the bounding box of the coil, when built at ``DetailLevel.NONE``.
+
+    Parameters
+    ----------
+    Supra : python_magnetgeo.Supra.Supra
+        Superconducting coil geometry.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    list
+        Single-element list containing ``[r_min, z_min, r_max, z_max]``
+        [mm] if ``Supra.detail`` is ``DetailLevel.NONE``, else an empty
+        list.
     """
 
     boxes = []
@@ -32,8 +43,36 @@ def gmsh_box(Supra: Supra, debug: bool = False) -> list:
 
 
 def gmsh_ids(Supra: Supra, AirData: tuple, Thickslit: bool = False, debug: bool = False):
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for a Supra coil.
+
+    If ``Supra.struct`` is unset, builds a single rectangle (optionally
+    wrapped in an air domain). Otherwise, loads the coil's
+    :class:`~python_magnetgeo.SupraStructure.HTSInsert` structure and
+    delegates to
+    :func:`~python_magnetgmsh.axi.SupraStructure.insert_ids`.
+
+    Parameters
+    ----------
+    Supra : python_magnetgeo.Supra.Supra
+        Superconducting coil geometry to build.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple to skip air domain generation. Only used when
+        ``Supra.struct`` is unset; otherwise forwarded as-is to
+        ``insert_ids``.
+    Thickslit : bool, optional
+        Unused in this function; kept for interface consistency with the
+        other ``.axi`` modules.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    tuple
+        ``(coil_tag, Air_data)`` when ``Supra.struct`` is unset, where
+        ``Air_data`` is ``(air_tag, dr_air, z0_air, dz_air)`` if an air
+        domain was created, else an empty tuple; otherwise the structure
+        returned by ``insert_ids`` (shape depends on ``Supra.detail``).
     """
     print(f"gmsh_ids: Supra={Supra.name}")
 
@@ -73,8 +112,31 @@ def gmsh_ids(Supra: Supra, AirData: tuple, Thickslit: bool = False, debug: bool 
 def gmsh_bcs(
     Supra: Supra, mname: str, ids: tuple, thickslit: bool = False, debug: bool = False
 ) -> dict:
-    """
-    retreive ids for bcs in gmsh geometry
+    """Create physical groups for boundary conditions on a Supra coil.
+
+    Parameters
+    ----------
+    Supra : python_magnetgeo.Supra.Supra
+        Superconducting coil geometry.
+    mname : str
+        Name prefix for physical group names.
+    ids : tuple
+        Result of :func:`gmsh_ids` for this coil (shape depends on
+        whether ``Supra.struct`` is set).
+    thickslit : bool, optional
+        Unused in this function; kept for interface consistency with the
+        other ``.axi`` modules.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of physical group name to its Gmsh physical tag. When
+        ``Supra.struct`` is unset: the coil itself, ``HP``, ``BP``,
+        ``Rint``, ``Rext``, and ``Air``/``ZAxis``/``Infty`` if an air
+        domain is present. Otherwise, delegated to
+        :func:`~python_magnetgmsh.axi.SupraStructure.insert_bcs`.
     """
     print(f"gmsh_bcs: Supra={Supra.name}")
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # encoding: UTF-8
 
-"""defines Insert structure"""
+"""2D axisymmetric CAD generation for an Insert (helices, rings and their channels)."""
 
 import gmsh
 from numpy import ndarray
@@ -19,8 +19,26 @@ logger = get_logger(__name__)
 
 
 def gmsh_box(Insert: Insert, debug: bool = False) -> list:
-    """
-    get (boundingbox, size) for each channel
+    """Get the bounding box and mesh size of each cooling channel between helices.
+
+    Walks the helices from bore to bore, computing one channel box
+    between the inner bore and the first helix, one between each
+    consecutive pair of helices (accounting for the height of any ring
+    between them), and one between the last helix and the outer bore.
+
+    Parameters
+    ----------
+    Insert : python_magnetgeo.Insert.Insert
+        Insert geometry (helices, rings, inner/outer bore).
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    list
+        One ``(bounding_box, characteristic_length)`` pair per channel,
+        where ``bounding_box`` is ``[r0, z0, 0, r1, z1, 0]`` [mm] and
+        ``characteristic_length`` [mm] is ``(r1 - r0) / 3``.
     """
 
     boxes = []
@@ -107,8 +125,34 @@ def gmsh_box(Insert: Insert, debug: bool = False) -> list:
 
 
 def gmsh_ids(Insert: Insert, AirData: tuple, Thickslit: bool = False, debug: bool = False) -> tuple:
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for an Insert (helices and rings).
+
+    Builds each helix via :func:`~python_magnetgmsh.axi.Helix.gmsh_ids`,
+    each ring via :func:`~python_magnetgmsh.axi.Ring.gmsh_ids`, fragments
+    each ring with its two neighboring helices, and optionally wraps the
+    whole assembly in a surrounding air rectangle.
+
+    Parameters
+    ----------
+    Insert : python_magnetgeo.Insert.Insert
+        Insert geometry to build.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple to skip air domain generation.
+    Thickslit : bool, optional
+        Unused in this function; kept for interface consistency with the
+        other ``.axi`` modules.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    tuple
+        ``(H_ids, R_ids, Air_data)``: ``H_ids`` is the list of each
+        helix's conductor surface tags, ``R_ids`` is the list of each
+        ring's surface tag, and ``Air_data`` is
+        ``(air_tag, dr_air, z0_air, dz_air)`` if an air domain was
+        created, else an empty tuple.
     """
     print(f"gmsh_ids: Insert={Insert.name}")
 
@@ -182,8 +226,33 @@ def gmsh_bcs(
     thickslit: bool = False,
     debug: bool = False,
 ) -> dict:
-    """
-    retreive ids for bcs in gmsh geometry
+    """Create physical groups for boundary conditions on an Insert geometry.
+
+    Delegates to each helix's and ring's own ``gmsh_bcs()``, adds
+    top/bottom BC for the outermost helices, adds ``Air``/``ZAxis``/
+    ``Infty`` if an air domain is present, then regroups the per-helix
+    boundary conditions into per-channel physical groups (replacing the
+    original entries).
+
+    Parameters
+    ----------
+    Insert : python_magnetgeo.Insert.Insert
+        Insert geometry.
+    mname : str
+        Name prefix for physical group names.
+    ids : tuple
+        ``(H_ids, R_ids, AirData)`` as returned by :func:`gmsh_ids`.
+    thickslit : bool, optional
+        Unused in this function; kept for interface consistency with the
+        other ``.axi`` modules.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of physical group name to its Gmsh physical tag,
+        including one ``<prefix>Channel<i>`` group per cooling channel.
     """
     print(f"gmsh_bcs: Insert={Insert.name}")
 

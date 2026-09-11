@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
 # encoding: UTF-8
 
 """Enable to define mesh hypothesis (aka params) for Gmsh surfacic and volumic meshes"""
+
+from __future__ import annotations
+
 import os
 import re
 from pathlib import Path
@@ -30,32 +32,25 @@ ObjectType = Assembly | Bitters | Supras | Insert | Bitter | Supra | Screen | He
 
 
 class MeshAxiData(YAMLObjectBase):
-    """
-    Name:
-    Object: geometry (either Insert, Helix, Ring, Lead)
+    """2D axisymmetric mesh size (characteristic length) hypotheses, by region.
 
-    AlgoSurf
-    Algo3D
+    Mesh hypotheses (in the Salome sense) are stored per surface region,
+    keyed by the region's physical group name (as produced by the
+    geometry object's ``get_names()``), each mapping to a dict with a
+    ``lc`` characteristic length [mm]. Instances are loaded from / saved
+    to a YAML file via :class:`~python_magnetgeo.base.YAMLObjectBase`
+    (``from_yaml`` / :meth:`dump`), or built from scratch with
+    :meth:`default`.
 
-    Mesh hypothesys in Salome sens are stored by groups: Helices, Rings, Leads, Air, ...
-    Each group consist of a list of:
-       SurfName, SurfHypoth, SurfColor
-       where SurfHypoth: Lc
-    for AlgoSurface Hypoths.
-    SurfName are taken from Object cfg file (Objects means either Helix, Ring or CurrentLead)
-
-    Opts:
-       MakeGroupsOfDomains,
-       KeepFiles,
-       RemoveLogOnSuccess,
-       MaximumMemory,
-
-    ATTENTION:
-           The order of definition is also important?
-
-    def Default(...): define Defaults Hypothesys
-    def Load(...): load Hypothesys
-    def Dump(...): save Hypothesys
+    Attributes
+    ----------
+    name : str
+        Name of this mesh data set (also used as the default YAML
+        filename stem).
+    algosurf : str
+        Gmsh 2D surface meshing algorithm name (e.g. ``"BLSURF"``).
+    mesh_dict : dict
+        Mapping of region name to ``{"lc": characteristic_length}``.
     """
 
     yaml_tag = "MeshAxiData"
@@ -66,7 +61,17 @@ class MeshAxiData(YAMLObjectBase):
         algosurf: str = "BLSURF",
         mesh_dict: dict | None = None,
     ):
-        """constructor"""
+        """Initialize a MeshAxiData instance.
+
+        Parameters
+        ----------
+        name : str
+            Name of this mesh data set.
+        algosurf : str, optional
+            Gmsh 2D surface meshing algorithm name, by default ``"BLSURF"``.
+        mesh_dict : dict, optional
+            Initial region-to-mesh-size mapping; empty dict if ``None``.
+        """
         self.name = name
         self.algosurf = algosurf
 
@@ -74,22 +79,45 @@ class MeshAxiData(YAMLObjectBase):
         self.mesh_dict = mesh_dict if mesh_dict is not None else {}
 
     def __repr__(self):
-        """representation"""
+        """One-liner: repr string for a MeshAxiData instance."""
         return f"{self.__class__.__name__}(name={self.name!r}, algosurf={self.algosurf!r}, mesh_dict={self.mesh_dict!r})"
 
     def algo2d(self, algosurf):
+        """One-liner: set the 2D surface meshing algorithm (not yet implemented)."""
         logger.warning("Setting surfacic mesh algorithm not implemented yet")
 
     def part_default(self, H: Helix | Bitter | Supra | Screen | Ring, addname: str = ""):
-        """
-        Define default mesh params for Helix
+        """Get the default characteristic mesh length for a geometry part.
+
+        Parameters
+        ----------
+        H : Helix or Bitter or Supra or Screen or Ring
+            Geometry part providing ``get_lc()``.
+        addname : str, optional
+            Unused; kept for interface consistency with callers.
+
+        Returns
+        -------
+        float
+            Characteristic mesh length [mm] from ``H.get_lc()``.
         """
         logger.debug(f"part_default: name={H.name}, lc={H.get_lc}")
         return H.get_lc()
 
     def air_default(self, Data: tuple):
-        """
-        Define default mesh params for Air
+        """Get default characteristic mesh lengths for the air domain.
+
+        Parameters
+        ----------
+        Data : tuple
+            ``(r0_air, z0_air, dr_air, dz_air)`` air domain box [mm], as
+            returned by :func:`~python_magnetgmsh.axi.Air.gmsh_air`.
+
+        Returns
+        -------
+        list of float
+            ``[infty, Biotshell]``: characteristic mesh length [mm] for
+            the far-field boundary and for the Biot-Savart shell region.
         """
 
         # Retreive main characteristics
@@ -112,8 +140,41 @@ class MeshAxiData(YAMLObjectBase):
         workingDir: str = "",
         debug: bool = False,
     ):
-        """
-        Define default mesh params
+        """Build default mesh size hypotheses for a geometry object and store them.
+
+        Recurses into composite geometries (Assembly, Bitters, Supras) by
+        calling itself on each contained magnet; for a single magnet
+        (Screen, Bitter, Supra, Insert) it derives one region name per
+        surface part (accounting for Supra's ``DetailLevel``) and assigns
+        each the part's default characteristic length via
+        :meth:`part_default`. Adds ``"Air"`` and ``"Biot"`` entries if
+        ``Air`` is given.
+
+        Parameters
+        ----------
+        mname : str
+            Name prefix used to build region names.
+        Object : ObjectType
+            Geometry object to build mesh hypotheses for.
+        Air : tuple
+            Air domain box, as returned by
+            :func:`~python_magnetgmsh.axi.Air.gmsh_air`; pass an empty
+            tuple to skip air mesh hypotheses.
+        workingDir : str, optional
+            Unused directly here; passed through to recursive calls.
+        debug : bool, optional
+            Enable verbose part-name resolution for Bitter/Insert/Supra.
+
+        Returns
+        -------
+        dict
+            The resulting ``mesh_dict``, also stored on ``self.mesh_dict``.
+
+        Raises
+        ------
+        RuntimeError
+            If a Supra's ``detail`` is not one of the known
+            :class:`~python_magnetgeo.enums.DetailLevel` values.
         """
 
         logger.info(f"Creating default MeshAxiData for {Object.name}")
@@ -253,6 +314,21 @@ class MeshAxiData(YAMLObjectBase):
 
     @classmethod
     def from_dict(cls, values: dict, debug: bool = False):
+        """Build a MeshAxiData instance from a plain dict.
+
+        Parameters
+        ----------
+        values : dict
+            Mapping with optional ``"name"``, ``"algosurf"`` and
+            ``"mesh_dict"`` keys.
+        debug : bool, optional
+            Unused; kept for interface consistency.
+
+        Returns
+        -------
+        MeshAxiData
+            New instance built from ``values``.
+        """
         name = values.get("name", "")
         algosurf = values.get("algosurf", "BLSURF")
         mesh_dict = values.get("mesh_dict", {})
@@ -263,8 +339,17 @@ class MeshAxiData(YAMLObjectBase):
         )
 
     def dump(self, filename: str | None = None):
-        """
-        Save mesh_dict to YAML file using proper YAML serialization with tags
+        """Save this MeshAxiData to a YAML file, tagged for round-trip loading.
+
+        Parameters
+        ----------
+        filename : str, optional
+            Output path. Defaults to ``"{self.name}.yaml"``.
+
+        Raises
+        ------
+        FileExistsError
+            If the target file already exists.
         """
         if filename is None:
             filename = f"{self.name}.yaml"
@@ -281,6 +366,36 @@ class MeshAxiData(YAMLObjectBase):
 
 # add a wd args?
 def createMeshAxiData(prefix: str, Object, AirData: tuple, filename: str, algo2d: str):
+    """Load MeshAxiData from ``{filename}.yaml`` if present, else create and save defaults.
+
+    Parameters
+    ----------
+    prefix : str
+        Name prefix passed to :meth:`MeshAxiData.default` when defaults
+        must be generated.
+    Object : ObjectType
+        Geometry object to build default mesh hypotheses for if no
+        existing YAML file is found.
+    AirData : tuple
+        Air domain box passed through to :meth:`MeshAxiData.default`.
+    filename : str
+        Base filename (without ``.yaml`` extension) to load from / save
+        to.
+    algo2d : str
+        Gmsh 2D surface meshing algorithm name, used as ``algosurf`` when
+        creating a new instance.
+
+    Returns
+    -------
+    MeshAxiData
+        The loaded or newly created and saved instance.
+
+    Raises
+    ------
+    RuntimeError
+        If ``{filename}.yaml`` exists but fails to parse, or if loading
+        fails for any other unexpected reason.
+    """
     from python_magnetgeo.utils import ObjectLoadError
 
     logger.info(f"Loading/creating MeshAxiData: {filename}")
@@ -311,7 +426,7 @@ def createMeshAxiData(prefix: str, Object, AirData: tuple, filename: str, algo2d
         _MeshData.dump()
         logger.debug("MeshAxiData saved")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         # Catch any *other* unexpected, non-loading errors
         raise RuntimeError(f"Failed to load MeshAxiData from {filename}: {e}")
     # add finaly section ??

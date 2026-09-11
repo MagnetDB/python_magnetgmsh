@@ -1,3 +1,10 @@
+"""3D CAD generation for a Ring (current lead connector between helices).
+
+Builds a ring as an annular cylinder with a set of angularly repeated
+cooling slits cut out (optionally filleted), and physical groups for its
+top/bottom, radial and slit boundaries.
+"""
+
 import logging
 import math
 import sys
@@ -13,21 +20,6 @@ from python_magnetgeo.validation import ValidationError
 
 logger = logging.getLogger(__name__)
 
-"""
-Configuration for ring geometry parameters.
-
-    r1: float  # Inner radius
-    r2: float  # Outer radius
-    h: float  # Height
-    n: int  # Number of slits
-    r_slit: float  # Radius of slit
-    e_slit: float  # Radial width of slit
-    angular_length: float  # Angular length of slit (degrees)
-    name: str = "ring"  # Component name
-    add_fillet: bool = False  # Add fillets to slits
-    eps: float = 1e-3  # Tolerance for physical groups
-"""
-
 
 class Ring:
     """Ring geometry component."""
@@ -35,8 +27,10 @@ class Ring:
     def __init__(self, config: RingConfig):
         """Initialize ring component.
 
-        Args:
-            config: Ring configuration parameters
+        Parameters
+        ----------
+        config : python_magnetgeo.Ring.Ring
+            Ring configuration parameters.
         """
         self.config = config
         self.volume_ids = []
@@ -44,13 +38,18 @@ class Ring:
         self.eps = 1.0e-3
 
     def create_single_slit(self, angular_length_rad: float) -> list[tuple]:
-        """Create a single slit geometry.
+        """Create a single cooling slit as a cut annular wedge, centered on angle 0.
 
-        Args:
-            angular_length_rad: Angular length in radians
+        Parameters
+        ----------
+        angular_length_rad : float
+            Unused input value; the angular length is recomputed
+            internally from ``config.angle`` [deg].
 
-        Returns:
-            List of slit dimension tags
+        Returns
+        -------
+        list of tuple
+            Slit solid as a list of ``(dim, tag)`` Gmsh dimtags.
         """
         r_slit = (self.config.r[1] + self.config.r[2]) / 2.0
         e_slit = self.config.r[2] - self.config.r[1]
@@ -78,14 +77,22 @@ class Ring:
         return slit
 
     def add_fillets_to_slit(self, slit: list[tuple], angular_length_rad: float) -> list[tuple]:
-        """Add fillets to slit edges.
+        """Add cylindrical fillets at both angular edges of a slit and fuse them in.
 
-        Args:
-            slit: Slit dimension tags
-            angular_length_rad: Angular length in radians
+        Parameters
+        ----------
+        slit : list of tuple
+            Slit solid, as a list of ``(dim, tag)`` Gmsh dimtags (e.g.
+            from :meth:`create_single_slit`).
+        angular_length_rad : float
+            Unused input value; the angular length is recomputed
+            internally from ``config.angle`` [deg].
 
-        Returns:
-            Modified slit with fillets
+        Returns
+        -------
+        list of tuple
+            Slit solid with fillets fused in, as a list of ``(dim, tag)``
+            Gmsh dimtags.
         """
         r_slit = (self.config.r[1] + self.config.r[2]) / 2.0
         e_slit = self.config.r[2] - self.config.r[1]
@@ -119,10 +126,16 @@ class Ring:
         return outDimTags
 
     def generate(self) -> list[int]:
-        """Generate the ring geometry.
+        """Generate the full 3D ring geometry.
 
-        Returns:
-            List of volume IDs created
+        Builds an annular cylinder, then cuts out ``config.n`` angularly
+        repeated cooling slits (optionally filleted, per
+        ``config.fillets``).
+
+        Returns
+        -------
+        list of int
+            Single-element list with the Gmsh volume tag of the ring.
         """
         print(f"\n=== Generating Ring: {self.config.name} ===")
 
@@ -176,7 +189,16 @@ class Ring:
         return volume_ids
 
     def create_physical_groups(self, volume_ids: list[int], prefix=""):
-        """Create physical groups for the ring."""
+        """Create physical groups for the ring volume and its boundaries.
+
+        Parameters
+        ----------
+        volume_ids : list of int
+            Gmsh volume tags, as returned by :meth:`generate`; must be
+            non-empty.
+        prefix : str, optional
+            Name prefix for physical group names.
+        """
         if len(volume_ids) == 0:
             print(f"  Warning: No volumes for {self.config.name}")
             return
@@ -191,7 +213,20 @@ class Ring:
         self.create_boundary_groups(volume_ids, prefix=prefix)
 
     def create_boundary_groups(self, volume_ids: list[int], prefix=""):
-        """Create physical groups for ring boundaries."""
+        """Create physical groups for the ring's boundary surfaces.
+
+        Locates top/bottom faces (``V0``/``V1``, only when the ring
+        wasn't split by fragmentation with neighboring helices),
+        inner/outer radial faces (``Rint``/``Rext``), and the cooling
+        slit faces (``Coolingslit``) by bounding-box queries.
+
+        Parameters
+        ----------
+        volume_ids : list of int
+            Gmsh volume tags, as returned by :meth:`generate`.
+        prefix : str, optional
+            Name prefix for physical group names.
+        """
         # TODO retreive BCs as a dict: entries are bcnames and values gmsh physical_surface_id and surfaces_ids
         print(f"\n=== Creating Ring Boundary Physical Groups for {self.config.name} ===")
 
@@ -286,7 +321,11 @@ class Ring:
         print(f"Found {len(rext)} surfaces for Rext (rint={rext})")
 
     def generate_mesh(self):
-        """Generate mesh for the entire insert."""
+        """Generate the 3D mesh and write it to ``{config.name}.msh``.
+
+        Mesh options (algorithm, size factors, etc.) must be set on the
+        Gmsh model beforehand.
+        """
         print("\n=== Generating Mesh ===")
 
         # Generate 3D mesh
@@ -298,7 +337,14 @@ class Ring:
 
 
 def main():
-    """Main function to orchestrate the helix generation process."""
+    """Build (and optionally mesh) a standalone 3D ring (CLI entry point).
+
+    Parses command-line arguments (shared with
+    :func:`~python_magnetgmsh.m3d.insert.parse_arguments`), loads the
+    ring configuration, generates the geometry via :class:`Ring`, and
+    optionally generates a mesh. Takes no Python parameters; all inputs
+    come from ``sys.argv``.
+    """
     import os
 
     print("=" * 60)

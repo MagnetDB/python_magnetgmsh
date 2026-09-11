@@ -1,3 +1,5 @@
+"""2D axisymmetric mesh generation, sizing, and cooling-slit crack handling."""
+
 import re
 from math import copysign
 
@@ -19,13 +21,29 @@ MeshAlgo2D = {
 
 
 def get_allowed_algo() -> list:
-    """
-    return allowed 2D algo
+    """Get the names of the supported Gmsh 2D meshing algorithms.
+
+    Returns
+    -------
+    list of str
+        Algorithm names, keys of :data:`MeshAlgo2D`.
     """
     return list(MeshAlgo2D.keys())
 
 
 def get_algo(name: str):
+    """Get the Gmsh numeric id for a 2D meshing algorithm name.
+
+    Parameters
+    ----------
+    name : str
+        Algorithm name, one of :func:`get_allowed_algo`.
+
+    Returns
+    -------
+    int
+        Gmsh ``Mesh.Algorithm`` value.
+    """
     return MeshAlgo2D[name]
 
 
@@ -36,13 +54,28 @@ def gmsh_msh(
     air: bool = False,
     scaling: bool = False,
 ):
-    """
-    create Axi msh
+    """Generate the 2D axisymmetric mesh, sizing each physical surface per ``meshdata``.
 
-    TODO:
-    - select algo
-    - mesh characteristics
-    - crack plugin for Bitter CoolingSlits
+    Sets a global default size, then adds Gmsh ``Box``/``Threshold``
+    background fields to locally refine near the air domain (if any)
+    and around each physical surface's own bounding box, using the
+    characteristic length from ``meshdata.mesh_dict``.
+
+    Parameters
+    ----------
+    algo : str
+        2D meshing algorithm name, one of :func:`get_allowed_algo`.
+    meshdata : python_magnetgmsh.axi.MeshAxiData.MeshAxiData
+        Mesh size hypotheses, keyed by physical surface name.
+    refinedboxes : list
+        Currently unused (refinement via this path is disabled); kept
+        for interface consistency with the callers that build it (e.g.
+        :func:`~python_magnetgmsh.axi.Bitter.gmsh_box`).
+    air : bool, optional
+        Whether an air domain is present, enabling extra refinement
+        near its origin and bounding boxes.
+    scaling : bool, optional
+        Scale geometry from millimeters to meters before meshing.
     """
 
     meshdim = 2
@@ -131,9 +164,8 @@ def gmsh_msh(
 
             lc = lcar1
 
-            if eps is not None:
-                if namGroup in eps:
-                    lc = eps[namGroup]
+            if eps is not None and namGroup in eps:
+                lc = eps[namGroup]
 
             lc_sdata[namGroup] = (ov, lv, size, lc)
 
@@ -396,8 +428,22 @@ def gmsh_msh(
 
 
 def gmsh_cracks(debug: bool = False):
-    """
-    add cracks to mesh
+    """Turn zero-thickness Bitter cooling slit curves into mesh cracks.
+
+    Finds every physical group whose name contains ``"slit"`` and runs
+    Gmsh's ``Crack`` plugin on it, duplicating nodes along the curve so
+    the two sides of the slit are mechanically/thermally decoupled in
+    the mesh.
+
+    Parameters
+    ----------
+    debug : bool, optional
+        Enable the Crack plugin's debug view.
+
+    Notes
+    -----
+    Only verified to work reliably with a single Bitter section and
+    Gmsh >= 4.11.
     """
     print("Add cracks")
 

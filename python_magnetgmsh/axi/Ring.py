@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 
-"""
-Provides definition for Ring:
-
-"""
+"""2D axisymmetric CAD generation for a Ring (current lead connector between helices)."""
 import gmsh
 from python_magnetgeo.Ring import Ring
 
@@ -11,8 +8,22 @@ from ..mesh.bcs import create_bcs
 
 
 def gmsh_ids(Ring: Ring, y: float, debug: bool = False) -> int:
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for a ring.
+
+    Parameters
+    ----------
+    Ring : python_magnetgeo.Ring.Ring
+        Ring geometry to build.
+    y : float
+        Axial offset [mm] added to the ring's own ``z`` coordinates
+        (used to position it relative to its neighboring helices).
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    int
+        Gmsh surface tag of the ring.
     """
 
     _id = gmsh.model.occ.addRectangle(
@@ -26,8 +37,31 @@ def gmsh_ids(Ring: Ring, y: float, debug: bool = False) -> int:
 
 
 def gmsh_bcs(Ring: Ring, mname: str, hp: bool, y: float, id: int, debug: bool = False) -> dict:
-    """
-    create gmsh geometry
+    """Create physical groups for boundary conditions on a ring.
+
+    Parameters
+    ----------
+    Ring : python_magnetgeo.Ring.Ring
+        Ring geometry.
+    mname : str
+        Name for the ring's physical group; if empty, ``Ring.name`` is
+        used instead.
+    hp : bool
+        If True, the ring is on the HP (top) side of its neighboring
+        helices; if False, on the BP (bottom) side. Determines whether
+        the ``HP`` or ``BP`` boundary condition is created.
+    y : float
+        Axial offset [mm], matching the value passed to :func:`gmsh_ids`.
+    id : int
+        Gmsh surface tag of the ring, as returned by :func:`gmsh_ids`.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of physical group name (the ring itself, ``HP``/``BP``,
+        ``R0n``, ``R1n``, ``CoolingSlits``) to its Gmsh physical tag.
     """
     prefix = ""
     if mname:

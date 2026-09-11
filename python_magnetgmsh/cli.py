@@ -92,119 +92,48 @@ logger = logging.getLogger(__name__)
 
 
 def main():
-    """
-    Main entry point for python_magnetgmsh command-line interface.
+    """Command-line entry point: build CAD and optionally mesh a magnet geometry.
 
-    Parses command-line arguments, loads geometry configuration, generates
-    CAD model in Gmsh, and optionally creates mesh. Provides comprehensive
-    error handling and user feedback.
+    Parses command-line arguments, loads the geometry from a YAML
+    configuration file, generates the CAD model using the Gmsh API, and
+    optionally generates a mesh. Takes no Python parameters; all inputs
+    come from ``sys.argv`` (see the module docstring for the full
+    ``--flag`` reference).
 
-    The function performs the following steps:
-        1. Parse command-line arguments
-        2. Change to working directory if specified
-        3. Load geometry from YAML configuration file
-        4. Process air domain parameters if requested
-        5. Generate CAD model using Gmsh API
-        6. Optionally generate mesh with specified algorithm
-        7. Save output files and display GUI if requested
+    Returns
+    -------
+    int
+        Exit code: ``0`` on success, ``1`` if geometry loading raises a
+        :class:`~python_magnetgeo.validation.ValidationError`.
 
-    Returns:
-        int: Exit code (0 for success, 1 for error)
+    Raises
+    ------
+    RuntimeError
+        If either ``--air`` ratio is not greater than 1.
 
-    Raises:
-        SystemExit: With exit code 1 on geometry loading or mesh generation errors
+    Examples
+    --------
+    >>> import sys
+    >>> sys.argv = ['python_magnetgmsh', 'test.yaml', '--mesh', '--show']
+    >>> from python_magnetgmsh.cli import main
+    >>> main()
+    0
 
-    Example Usage:
-        >>> # As a module
-        >>> import sys
-        >>> sys.argv = ['cli.py', 'test.yaml', '--mesh', '--show']
-        >>> from python_magnetgmsh.cli import main
-        >>> main()
-        0
+    Notes
+    -----
+    The geometry type is auto-detected from the YAML file and dispatched
+    to the matching ``.axi`` submodule (Helix, Insert, Bitter, Supra,
+    Screen, Supras or Assembly). With ``--air``, an air domain is
+    generated first via ``axi.Air.gmsh_air``. With ``--mesh``, a
+    :class:`~python_magnetgmsh.axi.MeshAxiData.MeshAxiData` is built and
+    passed to :func:`~python_magnetgmsh.mesh.axi.gmsh_msh`; the mesh is
+    written to ``{filename}-Axi[_withAir].msh``.
 
-        >>> # From command line
-        >>> python -m python_magnetgmsh.cli test.yaml --wd /data --mesh
-
-        >>> # As installed command
-        >>> python_magnetgmsh M9_Bitters.yaml --thickslit --air 10 6 --mesh --verbose
-
-    Command-Line Arguments:
-        filename (str):
-            Path to YAML geometry configuration file. Must be valid
-            python_magnetgeo format with type annotation.
-
-        --wd (str):
-            Working directory for input/output files. If specified, changes
-            to this directory before processing. Default: current directory.
-
-        --air (float float):
-            Generate surrounding air domain for field calculations. Takes two
-            arguments: infty_Rratio and infty_Zratio.
-            - infty_Rratio: Radial extent as ratio of geometry max radius
-            - infty_Zratio: Axial extent as ratio of geometry height
-            Example: --air 1.5 2.0 creates air domain 1.5× wider, 2× taller
-
-        --thickslit:
-            Model cooling slits with actual thickness rather than zero-width
-            cuts. Provides more accurate thermal and flow simulations but
-            increases mesh complexity.
-
-        --mesh:
-            Generate mesh after creating CAD model. Without this flag, only
-            CAD geometry is created and saved.
-
-        --algo2d (str):
-            Select 2D meshing algorithm. Choices: Delaunay, MeshAdapt,
-            Automatic, Initial2D, Packing, Frontal, DelQuad, PackParallelograms.
-            Default: Delaunay. See gmsh documentation for algorithm details.
-
-        --scaling:
-            Scale geometry from millimeters to meters. Default unit is mm
-            as used in magnet engineering. Use this flag for SI unit output.
-
-        --lc:
-            Load mesh size (characteristic length) from external file. File
-            should contain mesh size specifications for different regions.
-            If not set, default mesh sizes are used.
-
-        --show:
-            Display Gmsh GUI after processing. Requires X11/display server.
-            Useful for interactive inspection and manual mesh refinement.
-
-        --verbose:
-            Enable detailed output showing geometry processing steps, mesh
-            statistics, and timing information.
-
-        --debug:
-            Enable maximum Gmsh verbosity (level 5) for debugging. Shows
-            all internal Gmsh operations, useful for troubleshooting errors.
-
-    Output Files:
-        - {filename}.geo_unrolled: Gmsh geometry script (if saved)
-        - {filename}.msh: Gmsh mesh file (if --mesh specified)
-        - Additional mesh statistics in console output
-
-    Error Handling:
-        - ValidationError: Caught and reported with file context
-        - FileNotFoundError: Reported if YAML file not found
-        - Gmsh errors: Logged via Gmsh logger, reported in console
-        - Other exceptions: Caught, logged, and converted to exit code 1
-
-    Notes:
-        - Geometry type automatically detected from YAML
-        - Supports all types in action_dict (Bitter, Supra, Insert, etc.)
-        - Air domain generation modifies geometry in-place
-        - Mesh quality depends on geometry complexity and algorithm choice
-        - GUI requires graphical environment (use --no-show for batch processing)
-
-    See Also:
-        gmsh_msh: Main meshing function
-        loadcfg: Geometry loading from YAML
-        get_allowed_algo: Available meshing algorithms
-
-    Version History:
-        0.1.0: Added ValidationError handling, improved error messages
-        0.0.x: Initial implementation with basic functionality
+    See Also
+    --------
+    python_magnetgmsh.mesh.axi.gmsh_msh : Underlying 2D mesh generation.
+    python_magnetgeo.utils.getObject : Geometry loader with automatic
+        type detection.
     """
     parser = argparse.ArgumentParser()
 

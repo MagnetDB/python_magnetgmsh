@@ -1,3 +1,5 @@
+"""Surrounding air domain sizing and lookup helpers for 2D axisymmetric CAD."""
+
 # Load Modules for geometrical Objects
 from python_magnetgeo.Assembly import Assembly
 from python_magnetgeo.Bitter import Bitter
@@ -16,8 +18,25 @@ ObjectType = Assembly | Bitters | Supras | Insert | Bitter | Supra | Screen | He
 
 
 def gmsh_air(Object: ObjectType, AirData: tuple) -> tuple:
-    """
-    create Air box
+    """Compute the surrounding air domain box for a 2D axisymmetric geometry.
+
+    Scales ``Object``'s bounding box by the ratios in ``AirData`` to size
+    an air region large enough for far-field boundary conditions.
+
+    Parameters
+    ----------
+    Object : ObjectType
+        Geometry object (Assembly or a single magnet type) exposing
+        ``boundingBox()``.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)``, the radial and axial extent of
+        the air domain as a ratio of the geometry's own bounding box.
+
+    Returns
+    -------
+    tuple of float
+        ``(r0, z0, dr, dz)``: origin and extent [mm] of the air domain
+        rectangle in the (r, z) plane.
     """
     if isinstance(Object, Assembly):
         ([_r_min, r_max], [z_min, z_max]) = Object.boundingBox()
@@ -37,6 +56,19 @@ def gmsh_air(Object: ObjectType, AirData: tuple) -> tuple:
 
 
 def gmsh_boundingbox(name: str) -> tuple:
+    """Get the 3D bounding box of a named 2D physical group in the current Gmsh model.
+
+    Parameters
+    ----------
+    name : str
+        Name of the physical group to search for (e.g. ``"Air"``).
+
+    Returns
+    -------
+    tuple of float
+        ``(xmin, ymin, zmin, xmax, ymax, zmax)`` [mm], the bounding box
+        enclosing all entities of the matching physical group.
+    """
     import gmsh
 
     x0 = []

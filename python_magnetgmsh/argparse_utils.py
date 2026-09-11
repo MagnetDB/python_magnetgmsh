@@ -31,28 +31,29 @@ See Also:
     - rotate.py: Mesh rotation utility CLI
 """
 
+from __future__ import annotations
+
 import argparse
-from typing import Optional
 
 
 def add_common_args(parser: argparse.ArgumentParser) -> None:
-    """
-    Add common debugging and logging arguments to an ArgumentParser.
-    
-    Adds:
-        --debug: Activate debug mode (maximum verbosity)
-        --verbose: Activate verbose mode (detailed output)
-        --log: Save log output to specified file
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-    
-    Example:
-        >>> parser = argparse.ArgumentParser()
-        >>> add_common_args(parser)
-        >>> args = parser.parse_args(['--debug', '--log', 'output.log'])
-        >>> args.debug
-        True
+    """Add common debugging and logging arguments to an ArgumentParser.
+
+    Adds ``--debug`` (maximum verbosity), ``--verbose`` (detailed output)
+    and ``--log`` (save log output to a file).
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+
+    Examples
+    --------
+    >>> parser = argparse.ArgumentParser()
+    >>> add_common_args(parser)
+    >>> args = parser.parse_args(['--debug', '--log', 'output.log'])
+    >>> args.debug
+    True
     """
     parser.add_argument(
         "--debug",
@@ -73,21 +74,22 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
 
 
 def add_wd_arg(parser: argparse.ArgumentParser) -> None:
-    """
-    Add working directory argument to an ArgumentParser.
-    
-    Adds:
-        --wd: Set a working directory for input/output operations
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-    
-    Example:
-        >>> parser = argparse.ArgumentParser()
-        >>> add_wd_arg(parser)
-        >>> args = parser.parse_args(['--wd', '/data/meshes'])
-        >>> args.wd
-        '/data/meshes'
+    """Add working directory argument to an ArgumentParser.
+
+    Adds ``--wd``, a working directory for input/output operations.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+
+    Examples
+    --------
+    >>> parser = argparse.ArgumentParser()
+    >>> add_wd_arg(parser)
+    >>> args = parser.parse_args(['--wd', '/data/meshes'])
+    >>> args.wd
+    '/data/meshes'
     """
     parser.add_argument(
         "--wd",
@@ -98,21 +100,23 @@ def add_wd_arg(parser: argparse.ArgumentParser) -> None:
 
 
 def add_show_arg(parser: argparse.ArgumentParser) -> None:
-    """
-    Add Gmsh GUI display argument to an ArgumentParser.
-    
-    Adds:
-        --show: Display Gmsh GUI (requires X11 or display server)
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-    
-    Example:
-        >>> parser = argparse.ArgumentParser()
-        >>> add_show_arg(parser)
-        >>> args = parser.parse_args(['--show'])
-        >>> args.show
-        True
+    """Add Gmsh GUI display argument to an ArgumentParser.
+
+    Adds ``--show``, to display the Gmsh GUI (requires X11 or a display
+    server).
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+
+    Examples
+    --------
+    >>> parser = argparse.ArgumentParser()
+    >>> add_show_arg(parser)
+    >>> args = parser.parse_args(['--show'])
+    >>> args.show
+    True
     """
     parser.add_argument(
         "--show",
@@ -122,21 +126,23 @@ def add_show_arg(parser: argparse.ArgumentParser) -> None:
 
 
 def add_scaling_arg(parser: argparse.ArgumentParser) -> None:
-    """
-    Add geometry scaling argument to an ArgumentParser.
-    
-    Adds:
-        --scaling: Scale to meters (default unit is millimeters)
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-    
-    Example:
-        >>> parser = argparse.ArgumentParser()
-        >>> add_scaling_arg(parser)
-        >>> args = parser.parse_args(['--scaling'])
-        >>> args.scaling
-        True
+    """Add geometry scaling argument to an ArgumentParser.
+
+    Adds ``--scaling``, to scale geometry to meters (the default unit is
+    millimeters [mm]).
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+
+    Examples
+    --------
+    >>> parser = argparse.ArgumentParser()
+    >>> add_scaling_arg(parser)
+    >>> args = parser.parse_args(['--scaling'])
+    >>> args.scaling
+    True
     """
     parser.add_argument(
         "--scaling",
@@ -146,21 +152,22 @@ def add_scaling_arg(parser: argparse.ArgumentParser) -> None:
 
 
 def add_lc_arg(parser: argparse.ArgumentParser) -> None:
-    """
-    Add mesh size loading argument to an ArgumentParser.
-    
-    Adds:
-        --lc: Load mesh characteristic length from file
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-    
-    Example:
-        >>> parser = argparse.ArgumentParser()
-        >>> add_lc_arg(parser)
-        >>> args = parser.parse_args(['--lc'])
-        >>> args.lc
-        True
+    """Add mesh size loading argument to an ArgumentParser.
+
+    Adds ``--lc``, to load the mesh characteristic length from a file.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+
+    Examples
+    --------
+    >>> parser = argparse.ArgumentParser()
+    >>> add_lc_arg(parser)
+    >>> args = parser.parse_args(['--lc'])
+    >>> args.lc
+    True
     """
     parser.add_argument(
         "--lc",
@@ -170,24 +177,27 @@ def add_lc_arg(parser: argparse.ArgumentParser) -> None:
 
 
 def add_algo2d_arg(parser: argparse.ArgumentParser, choices: list, default: str = "Delaunay") -> None:
-    """
-    Add 2D meshing algorithm argument to an ArgumentParser.
-    
-    Adds:
-        --algo2d: Select an algorithm for 2D mesh generation
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-        choices: List of allowed algorithm names
-        default: Default algorithm (default: "Delaunay")
-    
-    Example:
-        >>> from .mesh.axi import get_allowed_algo
-        >>> parser = argparse.ArgumentParser()
-        >>> add_algo2d_arg(parser, get_allowed_algo())
-        >>> args = parser.parse_args(['--algo2d', 'MeshAdapt'])
-        >>> args.algo2d
-        'MeshAdapt'
+    """Add 2D meshing algorithm argument to an ArgumentParser.
+
+    Adds ``--algo2d``, to select an algorithm for 2D mesh generation.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+    choices : list
+        Allowed algorithm names.
+    default : str, optional
+        Default algorithm, by default ``"Delaunay"``.
+
+    Examples
+    --------
+    >>> from .mesh.axi import get_allowed_algo
+    >>> parser = argparse.ArgumentParser()
+    >>> add_algo2d_arg(parser, get_allowed_algo())
+    >>> args = parser.parse_args(['--algo2d', 'MeshAdapt'])
+    >>> args.algo2d
+    'MeshAdapt'
     """
     parser.add_argument(
         "--algo2d",
@@ -199,24 +209,27 @@ def add_algo2d_arg(parser: argparse.ArgumentParser, choices: list, default: str 
 
 
 def add_algo3d_arg(parser: argparse.ArgumentParser, choices: list, default: str = "HXT") -> None:
-    """
-    Add 3D meshing algorithm argument to an ArgumentParser.
-    
-    Adds:
-        --algo3d: Select an algorithm for 3D mesh generation
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-        choices: List of allowed algorithm names
-        default: Default algorithm (default: "HXT")
-    
-    Example:
-        >>> from .mesh.m3d import get_allowed_algo
-        >>> parser = argparse.ArgumentParser()
-        >>> add_algo3d_arg(parser, get_allowed_algo())
-        >>> args = parser.parse_args(['--algo3d', 'Delaunay'])
-        >>> args.algo3d
-        'Delaunay'
+    """Add 3D meshing algorithm argument to an ArgumentParser.
+
+    Adds ``--algo3d``, to select an algorithm for 3D mesh generation.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+    choices : list
+        Allowed algorithm names.
+    default : str, optional
+        Default algorithm, by default ``"HXT"``.
+
+    Examples
+    --------
+    >>> from .mesh.m3d import get_allowed_algo
+    >>> parser = argparse.ArgumentParser()
+    >>> add_algo3d_arg(parser, get_allowed_algo())
+    >>> args = parser.parse_args(['--algo3d', 'Delaunay'])
+    >>> args.algo3d
+    'Delaunay'
     """
     parser.add_argument(
         "--algo3d",
@@ -228,31 +241,39 @@ def add_algo3d_arg(parser: argparse.ArgumentParser, choices: list, default: str 
 
 
 def add_mesh_args(parser: argparse.ArgumentParser, 
-                  algo2d_choices: Optional[list] = None, 
-                  algo3d_choices: Optional[list] = None,
+                  algo2d_choices: list | None = None, 
+                  algo3d_choices: list | None = None,
                   include_algo2d: bool = True,
                   include_algo3d: bool = False) -> None:
-    """
-    Add common mesh generation arguments to an ArgumentParser.
-    
-    Adds a group of mesh-related arguments:
-        --scaling: Scale to meters
-        --lc: Load mesh size from file
-        --algo2d: 2D meshing algorithm (if include_algo2d=True)
-        --algo3d: 3D meshing algorithm (if include_algo3d=True)
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-        algo2d_choices: List of allowed 2D algorithms (required if include_algo2d=True)
-        algo3d_choices: List of allowed 3D algorithms (required if include_algo3d=True)
-        include_algo2d: Whether to include --algo2d argument
-        include_algo3d: Whether to include --algo3d argument
-    
-    Example:
-        >>> from .mesh.axi import get_allowed_algo as get_2d_algos
-        >>> parser = argparse.ArgumentParser()
-        >>> add_mesh_args(parser, algo2d_choices=get_2d_algos())
-        >>> args = parser.parse_args(['--scaling', '--lc', '--algo2d', 'Delaunay'])
+    """Add common mesh generation arguments to an ArgumentParser.
+
+    Adds ``--scaling``, ``--lc``, and optionally ``--algo2d``/``--algo3d``.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+    algo2d_choices : list, optional
+        Allowed 2D algorithms; required if ``include_algo2d`` is True.
+    algo3d_choices : list, optional
+        Allowed 3D algorithms; required if ``include_algo3d`` is True.
+    include_algo2d : bool, optional
+        Whether to include the ``--algo2d`` argument, by default True.
+    include_algo3d : bool, optional
+        Whether to include the ``--algo3d`` argument, by default False.
+
+    Raises
+    ------
+    ValueError
+        If ``include_algo2d`` is True and ``algo2d_choices`` is ``None``,
+        or if ``include_algo3d`` is True and ``algo3d_choices`` is ``None``.
+
+    Examples
+    --------
+    >>> from .mesh.axi import get_allowed_algo as get_2d_algos
+    >>> parser = argparse.ArgumentParser()
+    >>> add_mesh_args(parser, algo2d_choices=get_2d_algos())
+    >>> args = parser.parse_args(['--scaling', '--lc', '--algo2d', 'Delaunay'])
     """
     add_scaling_arg(parser)
     add_lc_arg(parser)
@@ -269,26 +290,22 @@ def add_mesh_args(parser: argparse.ArgumentParser,
 
 
 def add_all_common_args(parser: argparse.ArgumentParser) -> None:
-    """
-    Add all common arguments (debug, verbose, log, wd, show) to an ArgumentParser.
-    
-    This is a convenience function that adds the most frequently used arguments
-    across all python_magnetgmsh CLI tools.
-    
-    Adds:
-        --debug: Debug mode
-        --verbose: Verbose mode
-        --log: Log file
-        --wd: Working directory
-        --show: Display Gmsh GUI
-    
-    Args:
-        parser: ArgumentParser instance to add arguments to
-    
-    Example:
-        >>> parser = argparse.ArgumentParser()
-        >>> add_all_common_args(parser)
-        >>> args = parser.parse_args(['--debug', '--wd', '/data', '--show'])
+    """Add all common arguments (debug, verbose, log, wd, show) to an ArgumentParser.
+
+    Convenience function that adds the most frequently used arguments
+    across all python_magnetgmsh CLI tools: ``--debug``, ``--verbose``,
+    ``--log``, ``--wd``, ``--show``.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser instance to add arguments to.
+
+    Examples
+    --------
+    >>> parser = argparse.ArgumentParser()
+    >>> add_all_common_args(parser)
+    >>> args = parser.parse_args(['--debug', '--wd', '/data', '--show'])
     """
     add_common_args(parser)
     add_wd_arg(parser)

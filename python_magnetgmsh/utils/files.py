@@ -1,4 +1,7 @@
+"""Loading of Salome XAO CAD/group files into Gmsh."""
+
 import os
+import sys
 from collections import OrderedDict
 
 import gmsh
@@ -10,9 +13,27 @@ logger = get_logger(__name__)
 
 
 def load_Xao_groups(xml_dict: dict, debug: bool = False) -> tuple:
-    """
-    load Xao as an xmldict
-    Returns tuple for vtags, stags, ltags
+    """Extract volume, surface and edge physical group tags from a parsed XAO dict.
+
+    Parameters
+    ----------
+    xml_dict : dict
+        XAO file content, as parsed by :func:`xmltodict.parse`.
+    debug : bool, optional
+        Unused; kept for interface consistency with :func:`load_Xao`.
+
+    Returns
+    -------
+    tuple of dict
+        ``(vtags, stags, ltags)``: mapping of group name to list of
+        1-based element indices, for solid (volume), face (surface) and
+        edge groups respectively.
+
+    Raises
+    ------
+    RuntimeError
+        If a group's ``dimension`` attribute is not one of
+        ``"solid"``, ``"face"`` or ``"edge"``.
     """
 
     vtags = {}
@@ -33,9 +54,7 @@ def load_Xao_groups(xml_dict: dict, debug: bool = False) -> tuple:
                     for evalue in item["element"]:
                         # logger.debug(f'evalue={list(evalue.values())}')
                         elements += [int(v) + 1 for v in list(evalue.values())]
-                elif isinstance(item["element"], dict) or isinstance(
-                    item["element"], OrderedDict
-                ):
+                elif isinstance(item["element"], (dict, OrderedDict)):
                     # logger.debug(f"evalue={list(item['element'].values())}")
                     elements += [int(v) + 1 for v in list(item["element"].values())]
                 logger.debug(f"Group {name}: {len(elements)} elements")
@@ -55,8 +74,35 @@ def load_Xao_groups(xml_dict: dict, debug: bool = False) -> tuple:
 
 
 def load_Xao(file: str, GeomParams: dict, debug=False):
-    """
-    load Xao and return (gname, tags)
+    """Load a Salome XAO file's CAD geometry and physical groups into Gmsh.
+
+    Parses the XAO XML, imports the embedded (or file-referenced) BREP
+    shape into the current Gmsh model via ``importShapes``, and extracts
+    physical group tags via :func:`load_Xao_groups`.
+
+    Parameters
+    ----------
+    file : str
+        Path to the XAO file.
+    GeomParams : dict
+        Mapping with a ``"Solid"`` key, ``(dimension, label)``, giving
+        the Gmsh entity dimension expected for volumes/solids (used to
+        verify at least one solid was imported).
+    debug : bool, optional
+        Log the raw XAO geometry structure and every imported Gmsh
+        entity.
+
+    Returns
+    -------
+    tuple
+        ``(gname, tags)``: ``gname`` is the geometry name from the XAO
+        file; ``tags`` is the ``(vtags, stags, ltags)`` tuple from
+        :func:`load_Xao_groups`.
+
+    Raises
+    ------
+    SystemExit
+        If no solids were imported from the CAD shape file.
     """
 
     cleanup = False
@@ -148,7 +194,7 @@ def load_Xao(file: str, GeomParams: dict, debug=False):
     if len(gmsh.model.getEntities(GeomParams["Solid"][0])) == 0:
         logger.error(f"Failed to load solids from {ffile}")
         logger.error(f"Volumes imported: {len(volumes)}")
-        exit(1)
+        sys.exit(1)
 
     if debug:
         # get all model entities

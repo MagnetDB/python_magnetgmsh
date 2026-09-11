@@ -27,7 +27,15 @@ MIN_MAGNETGEO_VERSION = "1.0.0"
 MAX_MAGNETGEO_VERSION = "2.0.0"
 
 def check_magnetgeo_compatibility():
-    """Verify python_magnetgeo version compatibility."""
+    """Verify that the installed python_magnetgeo version is compatible.
+
+    Raises
+    ------
+    RuntimeError
+        If the installed :mod:`python_magnetgeo` version is outside the
+        supported range ``[MIN_MAGNETGEO_VERSION, MAX_MAGNETGEO_VERSION)``,
+        or if its version cannot be determined.
+    """
     try:
         from packaging import version
         current = version.parse(python_magnetgeo.__version__)

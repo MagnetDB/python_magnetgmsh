@@ -1,3 +1,5 @@
+"""3D mesh generation."""
+
 import gmsh
 
 from ..logging_config import get_logger
@@ -17,13 +19,29 @@ MeshAlgo3D = {
 }
 
 def get_allowed_algo() -> list:
-    """
-    return allowed 3D algo
+    """Get the names of the supported Gmsh 3D meshing algorithms.
+
+    Returns
+    -------
+    list of str
+        Algorithm names, keys of :data:`MeshAlgo3D`.
     """
     return list(MeshAlgo3D.keys())
 
 
 def get_algo(name: str):
+    """Get the Gmsh numeric id for a 3D meshing algorithm name.
+
+    Parameters
+    ----------
+    name : str
+        Algorithm name, one of :func:`get_allowed_algo`.
+
+    Returns
+    -------
+    int
+        Gmsh ``Mesh.Algorithm3D`` value.
+    """
     return MeshAlgo3D[name]
 
 
@@ -35,13 +53,26 @@ def gmsh_msh(
     air: bool = False,
     scaling: bool = False,
 ):
-    """
-    create Axi msh
+    """Generate the 3D mesh with a uniform default characteristic length.
 
-    TODO:
-    - select algo
-    - mesh characteristics
-    - crack plugin for Bitter CoolingSlits
+    Parameters
+    ----------
+    algo2d : str
+        2D surface meshing algorithm name, one of
+        :func:`~python_magnetgmsh.mesh.axi.get_allowed_algo`.
+    algo3d : str
+        3D volume meshing algorithm name, one of :func:`get_allowed_algo`.
+    meshdata : python_magnetgmsh.m3d.MeshData.MeshData
+        Mesh size hypotheses; not yet used to size individual surfaces
+        (a single global characteristic length is applied instead).
+    refinedboxes : list
+        Currently unused; kept for interface consistency with the 2D
+        mesh generation path.
+    air : bool, optional
+        Currently unused; kept for interface consistency with the 2D
+        mesh generation path.
+    scaling : bool, optional
+        Scale geometry from millimeters to meters before meshing.
     """
 
     meshdim = 3
@@ -59,7 +90,7 @@ def gmsh_msh(
     # Assign a mesh size to all the points:
     lcar1 = 80 * unit
 
-    Origin = gmsh.model.occ.addPoint(0, 0, 0, lcar1)
+    gmsh.model.occ.addPoint(0, 0, 0, lcar1)
     gmsh.model.occ.synchronize()
 
     gmsh.model.mesh.setSize(gmsh.model.getEntities(0), lcar1)

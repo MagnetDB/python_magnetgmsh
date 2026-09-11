@@ -1,7 +1,16 @@
+"""3D CAD generation for a Helix conductor.
+
+Builds the full 3D geometry of a helical conductor by extruding a
+cross-section along a spline path (one wire per helix turn), optionally
+with EDM wire start/pass-through holes, then separates it from an
+annular "Glue" region via a fragment operation.
+"""
+
+from __future__ import annotations
+
 import logging
 import math
 import sys
-from typing import Optional
 
 import gmsh
 
@@ -14,24 +23,6 @@ from python_magnetgeo.validation import ValidationError
 
 logger = logging.getLogger(__name__)
 
-"""
-Configuration for helix geometry parameters.
-    r1: float  # Inner radius
-    r2: float  # Outer radius
-    z1: float # base
-    z2: float  # top
-    cut: float  # Cut width
-    eps: float  # Tolerance/epsilon
-    nturns: int  # Number of helix turns TODO nturns is an array for variable helical cut
-    pitch: float  # Helix pitch TODO pitch is an array for variable helical cut 
-    npts: int = 60  # Number of points along helix
-    start_hole_diameter: float = 1.6  # EDM wire hole diameter
-    z_offset: float = 0.0  # Vertical offset for positioning
-    add_start_hole: bool = False # Add EDM start hole
-    sens: int = 1 # Orientation of Helical cut
-    name: str = "helix"  # Component name
-"""
-
 
 class Helix:
     """Helix geometry component."""
@@ -39,9 +30,12 @@ class Helix:
     def __init__(self, config: HelixConfig, add_start_hole: bool = False):
         """Initialize helix component.
 
-        Args:
-            config: Helix configuration parameters
-            add_start_hole: Whether to add EDM wire start hole
+        Parameters
+        ----------
+        config : python_magnetgeo.Helix.Helix
+            Helix configuration parameters.
+        add_start_hole : bool, optional
+            Whether to add an EDM wire start hole.
         """
         self.config = config
         self.add_start_hole = add_start_hole
@@ -59,8 +53,11 @@ class Helix:
     def create_helix_sections(self) -> list[int]:
         """Create the helix cross-sections along the spline.
 
-        Returns:
-            Tuple of (sections list, helix height)
+        Returns
+        -------
+        list of int
+            Gmsh curve-loop tags, one wire per cross-section along the
+            helical path (used as input to ``addThruSections``).
         """
 
         r1 = self.config.r[0]
@@ -133,14 +130,20 @@ class Helix:
 
         return sections
 
-    def add_edm_start_hole(self, hcut) -> tuple[list, Optional[tuple]]:
-        """Add EDM wire start hole to helix geometry.
+    def add_edm_start_hole(self, hcut) -> tuple[list, tuple | None]:
+        """Add an EDM wire start hole to the helix geometry.
 
-        Args:
-            hcut: Current helix cut geometry
+        Parameters
+        ----------
+        hcut : list of tuple
+            Current helix solid, as a list of ``(dim, tag)`` Gmsh dimtags.
 
-        Returns:
-            Tuple of (modified hcut, bounding box)
+        Returns
+        -------
+        tuple
+            ``(hcut, bounding_box)``: ``hcut`` is the updated
+            single-element list of ``(dim, tag)`` after fusing in the
+            hole; ``bounding_box`` [mm] is its Gmsh bounding box.
         """
         logger.info(f"  Adding EDM wire start hole to {self.config.name}")
 
@@ -182,14 +185,20 @@ class Helix:
 
         return [ncut], hcut_bbox
 
-    def add_edm_hole(self, hcut: list) -> tuple[list, Optional[tuple]]:
-        """Add EDM wire hole to helix geometry.
+    def add_edm_hole(self, hcut: list) -> tuple[list, tuple | None]:
+        """Add an EDM wire pass-through hole to the helix geometry.
 
-        Args:
-            hcut: Current helix cut geometry
+        Parameters
+        ----------
+        hcut : list of tuple
+            Current helix solid, as a list of ``(dim, tag)`` Gmsh dimtags.
 
-        Returns:
-            Tuple of (modified hcut, bounding box)
+        Returns
+        -------
+        tuple
+            ``(hcut, bounding_box)``: ``hcut`` is the updated
+            single-element list of ``(dim, tag)`` after fusing in the
+            hole; ``bounding_box`` [mm] is its Gmsh bounding box.
         """
         logger.info(f"  Adding EDM wire hole to {self.config.name}")
 
@@ -230,12 +239,28 @@ class Helix:
 
         return [ncut], hcut_bbox
 
-    def generate(self, ignore_ids: list[int] = []) -> list[int]:
-        """Generate the helix geometry.
+    def generate(self, ignore_ids: list[int] | None = None) -> list[int]:
+        """Generate the full 3D helix geometry.
 
-        Returns:
-            List of volume IDs created
+        Builds the helical conductor solid (with EDM holes if
+        requested, and a second, 180°-rotated copy if ``config.dble``),
+        an annular cylinder region, and fragments the two together to
+        produce a conformal mesh at their interface.
+
+        Parameters
+        ----------
+        ignore_ids : list of int, optional
+            Volume tags to keep even if they are not children of the
+            annular cylinder after fragmentation.
+
+        Returns
+        -------
+        list of int
+            Gmsh volume tags of the resulting solids (conductor and
+            surrounding "Glue" region).
         """
+        if ignore_ids is None:
+            ignore_ids = []
         print(f"\n=== Generating Helix: {self.config.name} ===")
 
         # Create helix sections
@@ -325,7 +350,27 @@ class Helix:
         return volume_ids
 
     def create_physical_groups(self, volume_ids: list[int], prefix=""):
-        """Create physical groups for the helix."""
+        """Create physical groups for the helix volumes and their boundaries.
+
+        Creates ``Cu``/``Glue`` volume groups, an ``Interface`` surface
+        group between them, and boundary groups via
+        :meth:`create_boundary_groups`.
+
+        Parameters
+        ----------
+        volume_ids : list of int
+            Gmsh volume tags as returned by :meth:`generate`; must have
+            at least 2 entries (Cu, then Glue).
+        prefix : str, optional
+            Name prefix for physical group names.
+
+        Returns
+        -------
+        dict or None
+            Mapping of boundary physical group name to its Gmsh physical
+            tag (from :meth:`create_boundary_groups`), or ``None`` if
+            fewer than 2 volumes were given.
+        """
         if len(volume_ids) < 2:
             logger.warning(
                 f"  Warning: Expected 2 volumes for {self.config.name}, got {len(self.volume_ids)}"
@@ -374,15 +419,24 @@ class Helix:
         return bcs_names
 
     def classify_boundaries(self, volume_ids: list[int], bcs: dict, interface: list[int]) -> dict:
-        """Classify boundaries by their geometric type.
+        """Classify each volume's non-interface boundary surfaces by Gmsh geometric type.
 
-        Args:
-            volume_ids: List of volume IDs
-            bcs: Boundary conditions dictionary
-            interface: List of interface boundary IDs
+        Parameters
+        ----------
+        volume_ids : list of int
+            Volume tags to classify boundaries for.
+        bcs : dict
+            Mapping of volume tag to its list of boundary surface tags.
+        interface : list of int
+            Surface tags to exclude (already known to be the Cu/Glue
+            interface).
 
-        Returns:
-            Dictionary mapping volume IDs to boundary types
+        Returns
+        -------
+        dict
+            Mapping of volume tag to a dict of
+            ``{geometric_type: [surface_tags]}`` (e.g. ``"Cylinder"``,
+            ``"Plane"``).
         """
         bcs_type = {}
         for vol in volume_ids:
@@ -404,13 +458,34 @@ class Helix:
     def create_boundary_groups(
         self, volume_ids: list[int], bcs: dict, bcs_type: dict, interface: list[int], prefix=""
     ) -> dict:
-        """Create physical groups for boundaries.
+        """Create physical groups for the helix's non-interface boundary surfaces.
 
-        Args:
-            volume_ids: List of volume IDs
-            bcs: Boundary conditions dictionary
-            bcs_type: Boundary type classification
-            interface: Interface boundary IDs
+        Locates the top/bottom faces (``V0``/``V1``) and inner/outer
+        cylindrical faces (``Rint``/``iRint`` for Cu/Glue, ``Rext``/
+        ``iRext``) by bounding-box queries.
+
+        Parameters
+        ----------
+        volume_ids : list of int
+            Volume tags, as returned by :meth:`generate`.
+        bcs : dict
+            Mapping of volume tag to its list of boundary surface tags.
+        bcs_type : dict
+            Mapping of volume tag to boundary surfaces by geometric
+            type, as returned by :meth:`classify_boundaries`.
+        interface : list of int
+            Surface tags of the Cu/Glue interface, excluded from the
+            other boundary groups.
+        prefix : str, optional
+            Name prefix for physical group names.
+
+        Returns
+        -------
+        dict
+            Mapping of ``<prefix>V0``/``<prefix>V1`` physical group name
+            to its Gmsh physical tag. ``Rint``/``iRint``/``Rext``/
+            ``iRext`` groups are also created as physical groups but are
+            not included in the returned mapping.
         """
         bc_names = {}
         eps = self.eps
@@ -477,10 +552,10 @@ class Helix:
         return bc_names
 
     def generate_mesh(self):
-        """Generate mesh for the entire insert.
+        """Generate the 3D mesh and write it to ``{config.name}.msh``.
 
-        Args:
-            mesh_size: Global mesh size (if None, auto-calculated)
+        Mesh options (algorithm, size factors, etc.) must be set on the
+        Gmsh model beforehand.
         """
         print("\n=== Generating Mesh ===")
 
@@ -493,7 +568,14 @@ class Helix:
 
 
 def main():
-    """Main function to orchestrate the helix generation process."""
+    """Build (and optionally mesh) a standalone 3D helix (CLI entry point).
+
+    Parses command-line arguments (shared with
+    :func:`~python_magnetgmsh.m3d.insert.parse_arguments`), loads the
+    helix configuration, generates the geometry via :class:`Helix`, and
+    optionally generates a mesh. Takes no Python parameters; all inputs
+    come from ``sys.argv``.
+    """
     import os
 
     print("=" * 60)

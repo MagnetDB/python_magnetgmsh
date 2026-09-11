@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 # encoding: UTF-8
 
-"""defines Bitter Insert structure"""
+"""2D axisymmetric CAD generation for a Bitters collection (stack of Bitter plates)."""
 
 from importlib import import_module
 
@@ -18,8 +17,20 @@ import_dict = {Bitter: ".axi.Bitter"}
 
 
 def gmsh_box(Bitters: Bitters, debug: bool = False) -> list:
-    """
-    get boundingbox for each slit
+    """Get the cooling-slit bounding boxes for every plate in the collection.
+
+    Parameters
+    ----------
+    Bitters : python_magnetgeo.Bitters.Bitters
+        Collection of Bitter plate geometries.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    list
+        One entry per plate in ``Bitters.magnets``, each the result of
+        that plate's own :func:`~python_magnetgmsh.axi.Bitter.gmsh_box`.
     """
     from importlib import import_module
 
@@ -34,8 +45,33 @@ def gmsh_box(Bitters: Bitters, debug: bool = False) -> list:
 def gmsh_ids(
     Bitters: Bitters, AirData: tuple, thickslit: bool = False, debug: bool = False
 ) -> tuple:
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for every plate in the collection.
+
+    Builds each plate's geometry via its own ``gmsh_ids()``, then
+    optionally fragments the whole stack with a surrounding air
+    rectangle.
+
+    Parameters
+    ----------
+    Bitters : python_magnetgeo.Bitters.Bitters
+        Collection of Bitter plate geometries to build.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple to skip air domain generation.
+    thickslit : bool, optional
+        Model cooling slits with actual thickness rather than zero-width
+        cuts.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    tuple
+        ``(gmsh_ids, crack_ids, Air_data)``: per-plate lists of
+        conductor ids and crack ids (as returned by each plate's
+        ``gmsh_ids()``), and ``Air_data`` as
+        ``(air_tag, dr_air, z0_air, dz_air)`` if an air domain was
+        created, else an empty tuple.
     """
     import gmsh
 
@@ -94,8 +130,32 @@ def gmsh_bcs(
     thickslit: bool = False,
     debug: bool = False,
 ) -> dict:
-    """
-    retreive ids for bcs in gmsh geometry
+    """Create physical groups for boundary conditions on the Bitters collection.
+
+    Delegates to each plate's own ``gmsh_bcs()`` and merges the results,
+    then adds ``Air``/``ZAxis``/``Infty`` boundary conditions if an air
+    domain is present.
+
+    Parameters
+    ----------
+    Bitters : python_magnetgeo.Bitters.Bitters
+        Collection of Bitter plate geometries.
+    mname : str
+        Name prefix for boundary condition names.
+    ids : tuple
+        ``(gmsh_ids, crack_ids, Air_data)`` as returned by
+        :func:`gmsh_ids`.
+    thickslit : bool, optional
+        Whether cooling slits were modeled with thickness (must match
+        the value passed to :func:`gmsh_ids`).
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of boundary condition / physical group name to its Gmsh
+        physical tag.
     """
     import gmsh
 
@@ -110,15 +170,12 @@ def gmsh_bcs(
     defs = {}
     bcs_defs = {}
 
-    num = 0
     for i, magnet in enumerate(Bitters.magnets):
-        print(f"Bitters/gmsh/{magnet.name} Bitter[{i}]: {gmsh_ids[num]}")
-        _ids = (gmsh_ids[num], crack_ids[num], ())
+        print(f"Bitters/gmsh/{magnet.name} Bitter[{i}]: {gmsh_ids[i]}")
+        _ids = (gmsh_ids[i], crack_ids[i], ())
         MyMagnet = import_module(import_dict[type(magnet)], package="python_magnetgmsh")
         tdefs = MyMagnet.gmsh_bcs(magnet, f"{prefix}{magnet.name}", _ids, thickslit, debug)
         defs.update(tdefs)
-
-        num += 1
 
     print(f"Bitters: defs={defs.keys()}")
 

@@ -60,6 +60,18 @@ logger = logging.getLogger(__name__)
 
 
 def main():
+    """Rotate a Gmsh mesh file around the X-axis and save the result.
+
+    Parses command-line arguments (see module docstring), loads the input
+    mesh, applies the affine rotation, and writes the rotated mesh to a new
+    file named ``<basename>-rotate-<angle>deg.msh``. Takes no Python
+    parameters; all inputs come from ``sys.argv``.
+
+    Returns
+    -------
+    int
+        Exit code, always ``0`` on success.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("input_meshfile")
     add_wd_arg(parser)

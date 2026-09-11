@@ -1,5 +1,4 @@
-"""
-XAO to Gmsh Mesh Converter.
+"""XAO to Gmsh Mesh Converter.
 
 This module converts Salome XAO (eXtended Application Object) format files
 to Gmsh mesh format. XAO files contain CAD geometry and groups exported from
@@ -7,67 +6,49 @@ Salome Platform, which is widely used for complex geometry modeling in
 scientific computing.
 
 The converter:
-    - Loads CAD geometry from XAO file
-    - Imports physical groups (volumes, surfaces, curves)
-    - Applies mesh generation using Gmsh algorithms
-    - Preserves group names and hierarchy from Salome
-    - Optionally filters groups (e.g., cooling channels only)
 
-Typical Usage:
-    # Convert XAO to mesh with physical groups
+- Loads CAD geometry from XAO file
+- Imports physical groups (volumes, surfaces, curves)
+- Applies mesh generation using Gmsh algorithms
+- Preserves group names and hierarchy from Salome
+- Optionally filters groups (e.g., cooling channels only)
+
+Workflow: a XAO file is created and exported from Salome, this tool
+generates a Gmsh mesh (.msh) from it, ready for FEM solvers (e.g. FeelPP).
+
+XAO (eXtended Application Object) is an XML-based format developed by EDF
+for CAD data exchange; it contains geometric shapes (BREP format), physical
+groups (volumes, faces, edges, vertices) and assembly structure/metadata.
+See https://docs.salome-platform.org/.
+
+Subcommands are ``mesh`` (generate mesh from XAO geometry) and ``adapt``
+(adapt an existing mesh, not yet implemented). Key arguments: ``input_file``
+(XAO file path), ``--geo`` (YAML geometry configuration for metadata),
+``--wd`` (working directory), ``--group`` (filter a physical group),
+``--algo2d``/``--algo3d`` (meshing algorithms), ``--show`` (display the
+Gmsh GUI).
+
+Examples
+--------
+Convert XAO to mesh with physical groups::
+
     python -m python_magnetgmsh.xao2msh test-Axi.xao --geo test.yaml \\
         --wd /data mesh --group CoolingChannels
-    
-    # Multiple processing
-    python -m python_magnetgmsh.xao2msh M9_HLtest-Axi.xao \\
-        --geo M9_HLtest.yaml mesh --group CoolingChannels
-    
-    # As installed command
+
+As the installed command::
+
     python_xao2gmsh test.xao --geo config.yaml mesh
 
-Workflow:
-    1. XAO file created in Salome with geometry and groups
-    2. Export from Salome to XAO format
-    3. Use this tool to generate Gmsh mesh
-    4. Mesh file (.msh) ready for FEM solvers (FeelPP, etc.)
+Notes
+-----
+Requires ``gmsh>=4.13.1``, ``python_magnetgeo>=1.0.0``, ``xmltodict`` and
+``pyyaml>=6.0``. The input XAO file must contain valid BREP geometry with
+properly defined physical groups.
 
-XAO Format:
-    XAO (eXtended Application Object) is an XML-based format developed by
-    EDF for CAD data exchange. It contains:
-        - Geometric shapes (BREP format)
-        - Physical groups (volumes, faces, edges, vertices)
-        - Assembly structure and metadata
-    
-    See: https://docs.salome-platform.org/
-
-Command-Line Interface:
-    Subcommands:
-        mesh: Generate mesh from XAO geometry
-        adapt: Adapt existing mesh (TODO)
-    
-    Arguments:
-        input_file: XAO file path
-        --geo: YAML geometry configuration (for metadata)
-        --wd: Working directory
-        --group: Filter specific physical group
-        --algo2d/--algo3d: Meshing algorithms
-        --show: Display Gmsh GUI
-
-Dependencies:
-    - gmsh >= 4.13.1: Mesh generation and XAO import
-    - python_magnetgeo >= 1.0.0: Geometry metadata
-    - xmltodict: XAO file parsing
-    - pyyaml >= 6.0: Configuration parsing
-
-Limitations:
-    - XAO must contain valid BREP geometry
-    - Physical groups must be properly defined in Salome
-    - Mesh quality depends on geometry complexity
-    - Large assemblies may require significant memory
-
-See Also:
-    - Salome Platform: https://www.salome-platform.org/
-    - python_magnetgmsh.cli: Direct
+See Also
+--------
+python_magnetgmsh.cli : Direct CAD/mesh generation from a YAML geometry
+    file, without going through Salome/XAO.
 """
 
 import argparse
@@ -88,6 +69,18 @@ logger = logging.getLogger(__name__)
 
 
 def main():
+    """Convert a Salome XAO file to a Gmsh mesh (CLI entry point).
+
+    Parses command-line arguments (see module docstring), imports the XAO
+    geometry and physical groups, creates matching Gmsh physical groups and
+    boundary conditions, and generates a mesh unless ``--dry-run`` is
+    given. Takes no Python parameters; all inputs come from ``sys.argv``.
+
+    Returns
+    -------
+    int
+        Exit code, always ``0`` on success.
+    """
     tags = {}
 
     parser = argparse.ArgumentParser()
@@ -233,14 +226,14 @@ def main():
 
     excluded_tags = []
     if is2D:
-        excluded_tags = [name for name in stags if name not in mdict and not name == "Air"]
+        excluded_tags = [name for name in stags if name not in mdict and name != "Air"]
     logger.debug(f"Excluded tags: {excluded_tags}")
     # remove exclude_tags from stags
 
     if "Air" in args.input_file:
         solid_names.append("Air")
         if hideIsolant:
-            raise Exception("--hide Isolants cannot be used since cad contains Air region")
+            raise ValueError("--hide Isolants cannot be used since cad contains Air region")
 
     nsolids = len(gmsh.model.getEntities(GeomParams["Solid"][0]))
     assert (

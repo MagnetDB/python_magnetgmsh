@@ -27,7 +27,18 @@ logger = logging.getLogger(__name__)
 
 
 def flatten_list(nested_list: list[list[Any]]) -> list[Any]:
-    """Flatten a nested list into a single list."""
+    """Flatten a one-level nested list into a single list.
+
+    Parameters
+    ----------
+    nested_list : list of list
+        List of lists to flatten.
+
+    Returns
+    -------
+    list
+        Concatenation of all inner lists, in order.
+    """
     return [item for sublist in nested_list for item in sublist]
 
 
@@ -35,10 +46,15 @@ class Insert:
     """Insert composed of multiple helix and ring components."""
 
     def __init__(self, config: InsertConfig, add_start_hole: bool = False):
-        """Initialize insert from JSON configuration.
+        """Initialize insert from its geometry configuration.
 
-        Args:
-            config_path: Path to JSON configuration file
+        Parameters
+        ----------
+        config : python_magnetgeo.Insert.Insert
+            Insert configuration, providing ``helices``, ``rings``,
+            ``hangles`` and ``rangles``.
+        add_start_hole : bool, optional
+            Whether to add EDM wire start holes to each helix.
         """
         self.config = config
         self.helices = []
@@ -55,7 +71,19 @@ class Insert:
         logger.info(f"\nTotal components: {len(self.helices)} helices, {len(self.rings)} rings")
 
     def generate_geometry(self):
-        """Generate geometry for all components."""
+        """Generate and assemble the 3D geometry for all helices and rings.
+
+        Generates each helix and ring independently, positions each ring
+        axially relative to its neighboring helices, then fragments
+        helices and rings together so the mesh is conformal at their
+        interfaces.
+
+        Returns
+        -------
+        tuple of list
+            ``(helices_ids, rings_ids)``: for each helix/ring, the list
+            of Gmsh volume tags remaining after fragmentation.
+        """
         print("\n" + "=" * 60)
         print("Generating Insert Geometry")
         print("=" * 60)
@@ -155,7 +183,21 @@ class Insert:
     def create_physical_groups(
         self, helices_ids: list[list[int]], rings_ids: list[list[int]]
     ):  # , children_dict   ):
-        """Create physical groups for all components."""
+        """Create physical groups for every helix and ring, then prune redundant end groups.
+
+        Delegates to each helix's/ring's own ``create_physical_groups()``,
+        then removes the ``V0``/``V1`` end-face groups that are internal
+        to the stack (kept only for the first and last helix).
+
+        Parameters
+        ----------
+        helices_ids : list of list of int
+            Gmsh volume tags per helix, as returned by
+            :meth:`generate_geometry`.
+        rings_ids : list of list of int
+            Gmsh volume tags per ring, as returned by
+            :meth:`generate_geometry`.
+        """
         print("\n=== Creating Physical Groups for Insert ===")
 
         bcs_names = {}
@@ -190,10 +232,19 @@ class Insert:
         helices_ids: list[list[int]],
         rings_ids: list[list[int]],
     ):
-        """Generate mesh for the entire insert.
+        """Generate the 3D mesh for the whole insert and write it to ``{config.name}.msh``.
 
-        Args:
-            mesh_size: Global mesh size (if None, auto-calculated)
+        Mesh options (algorithm, size factors, etc.) must be set on the
+        Gmsh model beforehand.
+
+        Parameters
+        ----------
+        helices_ids : list of list of int
+            Unused directly in this method; kept for interface symmetry
+            with :meth:`generate_geometry`/:meth:`create_physical_groups`.
+        rings_ids : list of list of int
+            Unused directly in this method; kept for interface symmetry
+            with :meth:`generate_geometry`/:meth:`create_physical_groups`.
         """
         print("\n=== Generating Mesh ===")
 
@@ -215,10 +266,15 @@ class Insert:
 
 
 def parse_arguments() -> argparse.Namespace:
-    """Parse command line arguments.
+    """Parse command-line arguments shared by the ``m3d`` helix/ring/insert CLIs.
 
-    Returns:
-        Parsed arguments namespace
+    Returns
+    -------
+    argparse.Namespace
+        Parsed arguments: ``config`` (YAML file, required), ``wd``,
+        ``start_hole``, ``mesh``, ``algo2d``, ``algo3d``, ``show``, and
+        mesh size controls ``clscale``, ``clcurv``, ``clmin``, ``clmax``,
+        ``rand``.
     """
     from ..mesh.axi import get_allowed_algo as get_allowed_algo2D
     from ..mesh.m3d import get_allowed_algo as get_allowed_algo3D
@@ -255,7 +311,13 @@ def parse_arguments() -> argparse.Namespace:
 
 
 def main():
-    """Main function to orchestrate the insert generation process."""
+    """Build (and optionally mesh) a full 3D Insert (CLI entry point).
+
+    Parses command-line arguments via :func:`parse_arguments`, loads the
+    insert configuration, generates the geometry via :class:`Insert`,
+    and optionally generates a mesh. Takes no Python parameters; all
+    inputs come from ``sys.argv``.
+    """
     import os
 
     print("=" * 60)

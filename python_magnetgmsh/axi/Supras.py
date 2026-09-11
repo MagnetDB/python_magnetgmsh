@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 # encoding: UTF-8
 
-"""defines Supra Insert structure"""
+"""2D axisymmetric CAD generation for a Supras collection (stack of Supra coils)."""
 
 from python_magnetgeo.Supra import Supra
 from python_magnetgeo.Supras import Supras
@@ -15,8 +14,20 @@ import_dict = {Supra: ".axi.Supra"}
 
 
 def gmsh_box(Supras: Supras, debug: bool = False) -> list:
-    """
-    get boundingbox for each slit
+    """Get the bounding boxes for every coil in the collection.
+
+    Parameters
+    ----------
+    Supras : python_magnetgeo.Supras.Supras
+        Collection of Supra coil geometries.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    list
+        One entry per coil in ``Supras.magnets``, each the result of
+        that coil's own :func:`~python_magnetgmsh.axi.Supra.gmsh_box`.
     """
     logger.debug("Creating bounding boxes for Supras")
     from importlib import import_module
@@ -33,8 +44,34 @@ def gmsh_box(Supras: Supras, debug: bool = False) -> list:
 
 
 def gmsh_ids(Supras: Supras, AirData: tuple, thickslit: bool = False, debug: bool = False) -> tuple:
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for every coil in the collection.
+
+    Parameters
+    ----------
+    Supras : python_magnetgeo.Supras.Supras
+        Collection of Supra coil geometries to build.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple to skip air domain generation.
+    thickslit : bool, optional
+        Unused in this function; kept for interface consistency with the
+        other ``.axi`` modules.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    tuple
+        ``(gmsh_ids, (), Air_data)``: ``gmsh_ids`` is the list of each
+        coil's own ``gmsh_ids()`` result; ``Air_data`` is
+        ``(air_tag, dr_air, z0_air, dz_air)`` if an air domain was
+        created, else an empty tuple.
+
+    Raises
+    ------
+    TypeError
+        If a coil's geometry IDs are not returned as a tuple while
+        building the air domain fragment list.
     """
     from importlib import import_module
 
@@ -62,7 +99,7 @@ def gmsh_ids(Supras: Supras, AirData: tuple, thickslit: bool = False, debug: boo
         # print("flat_list:", len(gmsh_ids))
         for sublist in gmsh_ids:
             if not isinstance(sublist, tuple):
-                raise Exception(
+                raise TypeError(
                     f"python_magnetgeo/gmsh: flat_list: expect a tuple got a {type(sublist)}"
                 )
             if isinstance(sublist[0], list):
@@ -90,8 +127,31 @@ def gmsh_ids(Supras: Supras, AirData: tuple, thickslit: bool = False, debug: boo
 
 
 def gmsh_bcs(Supras, mname: str, ids: tuple, thickslit: bool = False, debug: bool = False) -> dict:
-    """
-    retreive ids for bcs in gmsh geometry
+    """Create physical groups for boundary conditions on the Supras collection.
+
+    Delegates to each coil's own ``gmsh_bcs()`` and merges the results.
+
+    Parameters
+    ----------
+    Supras : python_magnetgeo.Supras.Supras
+        Collection of Supra coil geometries.
+    mname : str
+        Unused directly here (each coil's boundary condition names are
+        prefixed with ``Supras.name`` instead); kept for interface
+        consistency with the other ``.axi`` modules.
+    ids : tuple
+        ``(gmsh_ids, (), Air_data)`` as returned by :func:`gmsh_ids`.
+    thickslit : bool, optional
+        Unused in this function; kept for interface consistency with the
+        other ``.axi`` modules.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of boundary condition / physical group name to its Gmsh
+        physical tag.
     """
     from importlib import import_module
 
@@ -101,15 +161,13 @@ def gmsh_bcs(Supras, mname: str, ids: tuple, thickslit: bool = False, debug: boo
 
     defs = {}
 
-    num = 0
     for i, magnet in enumerate(Supras.magnets):
         # print(f"Supras/gmsh/{mname} (dict/list)")
-        # print(f"gmsh_ids[{key}]: {gmsh_ids[num]}")
+        # print(f"gmsh_ids[{key}]: {gmsh_ids[i]}")
         MyMagnet = import_module(import_dict[type(magnet)], package="python_magnetgmsh")
         tdefs = MyMagnet.gmsh_bcs(
-            magnet, f"{Supras.name}_{magnet.name}", gmsh_ids[num], thickslit, debug
+            magnet, f"{Supras.name}_{magnet.name}", gmsh_ids[i], thickslit, debug
         )
         defs.update(tdefs)
-        num += 1
 
     return defs

@@ -1,6 +1,12 @@
+"""2D axisymmetric CAD generation for a detailed HTS insert structure.
+
+Builds Gmsh geometry for a :class:`~python_magnetgeo.SupraStructure.HTSInsert`
+at the requested :class:`~python_magnetgeo.enums.DetailLevel`, from a
+single rectangle (``NONE``/``DBLPANCAKE``) down to individual tapes and
+their surrounding mandrin/isolation regions (``PANCAKE``/``TAPE``).
 """
-Define HTS insert geometry
-"""
+
+from __future__ import annotations
 
 import gmsh
 from python_magnetgeo.enums import DetailLevel
@@ -17,14 +23,25 @@ logger = get_logger(__name__)
 
 
 def tape_ids(tape: tape, x0: float, y0: float, detail: DetailLevel) -> list:
-    """
-    create tape for gmsh
+    """Create the Gmsh geometry for a single HTS tape and its insulation.
 
-    inputs:
-    x0, y0: coordinates of lower left point
+    Parameters
+    ----------
+    tape : python_magnetgeo.hts.tape.tape
+        Tape geometry (width ``w``, height ``h``, insulation thickness
+        ``e``).
+    x0 : float
+        Radial coordinate [mm] of the tape's lower-left corner.
+    y0 : float
+        Axial coordinate [mm] of the tape's lower-left corner.
+    detail : DetailLevel
+        Unused in this function; kept for interface consistency with the
+        other ``*_ids`` functions.
 
-    returns gmsh ids
-    ie. [tape,isolation]
+    Returns
+    -------
+    list of int
+        ``[tape_tag, insulation_tag]`` Gmsh surface tags.
     """
 
     _tape = gmsh.model.occ.addRectangle(x0, y0, 0, tape.w, tape.h)
@@ -34,16 +51,29 @@ def tape_ids(tape: tape, x0: float, y0: float, detail: DetailLevel) -> list:
 
 
 def pancake_ids(pancake: pancake, x0: float, y0: float, detail: DetailLevel) -> int | list:
-    """
-    create pancake for gmsh
+    """Create the Gmsh geometry for a pancake (mandrin plus wound tapes).
 
-    inputs:
-    x0, y0: coordinates of lower left point
-    tag: for tape
-    tag_e: for insulation
+    Parameters
+    ----------
+    pancake : python_magnetgeo.hts.pancake.pancake
+        Pancake geometry (``r0``, mandrin width, number of turns ``n``,
+        and its ``tape``).
+    x0 : float
+        Radial coordinate [mm] of the pancake's lower-left corner.
+    y0 : float
+        Axial coordinate [mm] of the pancake's lower-left corner.
+    detail : DetailLevel
+        If ``DetailLevel.PANCAKE``, the pancake is built as a single
+        rectangle; otherwise (``TAPE``) it is built turn-by-turn via
+        :func:`tape_ids`.
 
-    returns gmsh ids
-    ie. [_mandrin, [tape_id]]
+    Returns
+    -------
+    int or list
+        A single Gmsh surface tag when ``detail`` is
+        ``DetailLevel.PANCAKE``; otherwise
+        ``[mandrin_tag, [tape_ids, ...]]`` where each ``tape_ids`` is the
+        ``[tape_tag, insulation_tag]`` pair from :func:`tape_ids`.
     """
     # print("gmsh/pancake")
 
@@ -68,13 +98,24 @@ def pancake_ids(pancake: pancake, x0: float, y0: float, detail: DetailLevel) -> 
 
 
 def isolation_ids(isolation: isolation, x0: float, y0: float, detail: str):
-    """
-    create isolation for gmsh
+    """Create the Gmsh geometry for an isolation (inter-pancake insulation) layer.
 
-    inputs:
-    x0, y0: coordinates of lower left point
+    Parameters
+    ----------
+    isolation : python_magnetgeo.hts.isolation.isolation
+        Isolation layer geometry (``r0``, width, height).
+    x0 : float
+        Radial coordinate [mm] of the isolation's lower-left corner.
+    y0 : float
+        Axial coordinate [mm] of the isolation's lower-left corner.
+    detail : DetailLevel
+        Unused in this function; kept for interface consistency with the
+        other ``*_ids`` functions.
 
-    returns gmsh id
+    Returns
+    -------
+    int
+        Gmsh surface tag of the isolation region.
     """
 
     _id = gmsh.model.occ.addRectangle(isolation.r0, y0, 0, isolation.getW(), isolation.getH())
@@ -82,14 +123,29 @@ def isolation_ids(isolation: isolation, x0: float, y0: float, detail: str):
 
 
 def dblpancake_ids(dblpancake: dblpancake, x0: float, y0: float, detail: DetailLevel):
-    """
-    create dbl pancake for gmsh
+    """Create the Gmsh geometry for a double-pancake (two pancakes plus isolation).
 
-    inputs:
-    x0, y0: coordinates of lower left point
+    Parameters
+    ----------
+    dblpancake : python_magnetgeo.hts.dblpancake.dblpancake
+        Double-pancake geometry, holding one ``pancake`` and one
+        ``isolation`` layer between its two windings.
+    x0 : float
+        Radial coordinate [mm] of the double-pancake's lower-left corner.
+    y0 : float
+        Axial coordinate [mm] of the double-pancake's lower-left corner.
+    detail : DetailLevel
+        If ``DetailLevel.DBLPANCAKE``, built as a single rectangle;
+        otherwise (``PANCAKE``/``TAPE``) built from two
+        :func:`pancake_ids` calls separated by an
+        :func:`isolation_ids` layer.
 
-    returns tuple of gmsh ids
-    ie. (m_id, t_id, e_id, i_id)
+    Returns
+    -------
+    int or list
+        A single Gmsh surface tag when ``detail`` is
+        ``DetailLevel.DBLPANCAKE``; otherwise
+        ``[[pancake0_ids, pancake1_ids], isolation_tag]``.
     """
 
     if detail == DetailLevel.DBLPANCAKE:
@@ -115,15 +171,38 @@ def dblpancake_ids(dblpancake: dblpancake, x0: float, y0: float, detail: DetailL
 
 
 def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), debug: bool = False):
-    """
-    create insert for gmsh
+    """Create the Gmsh CAD geometry for an HTS insert at a given detail level.
 
-    inputs:
-    x0, y0: coordinates of lower left point
-    detail: level of precision
+    At ``DetailLevel.NONE``, builds a single rectangle. Otherwise builds
+    each double-pancake and inter-pancake isolation via
+    :func:`dblpancake_ids`/:func:`isolation_ids`, then fragments
+    neighboring double-pancakes with their isolation layers so the mesh
+    is conformal across region boundaries. In both cases, optionally
+    wraps the result in a surrounding air rectangle.
 
-    returns gmsh ids depending on detail value
-    ie. [dp_ids, isolation_ids]
+    Parameters
+    ----------
+    HTSInsert : python_magnetgeo.SupraStructure.HTSInsert
+        HTS insert geometry (``r0``, ``r1``, ``z0``, list of
+        ``dblpancakes`` and ``isolations``).
+    detail : DetailLevel
+        Level of geometric detail to build.
+    AirData : tuple of float, optional
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple (the default) to skip air domain generation.
+    debug : bool, optional
+        Enable verbose fragment-progress output.
+
+    Returns
+    -------
+    tuple
+        ``(id, Air_data)`` at ``DetailLevel.NONE``, where ``id`` is the
+        single Gmsh surface tag; ``([dp_ids, i_ids], Air_data)``
+        otherwise, where ``dp_ids``/``i_ids`` are the lists of
+        double-pancake/isolation ids from :func:`dblpancake_ids`/
+        :func:`isolation_ids`. ``Air_data`` is
+        ``(air_tag, dr_air, z0_air, dz_air)`` if an air domain was
+        created, else an empty tuple.
     """
     print(f"insert_ids: HTSInsert={HTSInsert}, detail={detail}")
 
@@ -308,12 +387,34 @@ def insert_ids(HTSInsert: HTSInsert, detail: DetailLevel, AirData: tuple = (), d
 def insert_bcs(
     HTSInsert: HTSInsert, name: str, detail: DetailLevel, ids: tuple, debug: bool = False
 ):
-    """
-    create bcs groups for gmsh
+    """Create physical groups for boundary conditions on an HTS insert.
 
-    inputs:
+    Mirrors the structure built by :func:`insert_ids`: at
+    ``DetailLevel.NONE`` creates a single physical surface plus
+    ``HP``/``BP``/``rInt``/``rExt`` boundary conditions; otherwise
+    creates one physical surface per double-pancake/isolation/pancake/
+    tape/mandrin region (depending on ``detail``) plus matching
+    ``rInt``/``rExt`` radial boundary conditions at each axial level.
+    Adds ``Air``/``ZAxis``/``Infty`` if an air domain is present.
 
-    returns
+    Parameters
+    ----------
+    HTSInsert : python_magnetgeo.SupraStructure.HTSInsert
+        HTS insert geometry.
+    name : str
+        Name prefix for physical group names.
+    detail : DetailLevel
+        Level of geometric detail, matching the value passed to
+        :func:`insert_ids`.
+    ids : tuple
+        ``(gmsh_ids, Air_data)`` as returned by :func:`insert_ids`.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of physical group name to its Gmsh physical tag.
     """
     print(f"insert_bcs: HTSInsert={HTSInsert}, name{name}, detail={detail}")
 

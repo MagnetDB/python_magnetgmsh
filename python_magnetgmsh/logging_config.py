@@ -5,33 +5,43 @@ Provides centralized logging setup with consistent formatting and
 configurable output levels.
 """
 
+from __future__ import annotations
+
 import logging
 import sys
-from typing import Optional
 
 
 def setup_logging(
     level: int = logging.INFO,
-    log_file: Optional[str] = None,
+    log_file: str | None = None,
     verbose: bool = False,
     debug: bool = False
 ) -> logging.Logger:
-    """
-    Configure logging for python_magnetgmsh.
-    
-    Args:
-        level: Base logging level (default: INFO)
-        log_file: Optional file path for log output
-        verbose: If True, set level to DEBUG
-        debug: If True, set level to DEBUG and add more detail
-        
-    Returns:
-        Configured root logger for python_magnetgmsh
-        
-    Example:
-        >>> from python_magnetgmsh.logging_config import setup_logging
-        >>> logger = setup_logging(verbose=True)
-        >>> logger.info("Processing started")
+    """Configure logging for python_magnetgmsh.
+
+    Parameters
+    ----------
+    level : int, optional
+        Base logging level, by default ``logging.INFO``.
+    log_file : str, optional
+        Path to a file to additionally log to. If ``None``, no file
+        handler is attached.
+    verbose : bool, optional
+        If True, set level to ``INFO``.
+    debug : bool, optional
+        If True, set level to ``DEBUG`` and use a more detailed format
+        that includes function name and line number.
+
+    Returns
+    -------
+    logging.Logger
+        The configured ``python_magnetgmsh`` root logger.
+
+    Examples
+    --------
+    >>> from python_magnetgmsh.logging_config import setup_logging
+    >>> logger = setup_logging(verbose=True)
+    >>> logger.info("Processing started")
     """
     # Determine logging level
     if debug:
@@ -80,18 +90,22 @@ def setup_logging(
 
 
 def get_logger(name: str) -> logging.Logger:
-    """
-    Get a logger instance for a specific module.
-    
-    Args:
-        name: Module name (use __name__)
-        
-    Returns:
-        Logger instance
-        
-    Example:
-        >>> from python_magnetgmsh.logging_config import get_logger
-        >>> logger = get_logger(__name__)
-        >>> logger.info("Processing geometry")
+    """Get a logger instance for a specific module.
+
+    Parameters
+    ----------
+    name : str
+        Module name, typically the caller's ``__name__``.
+
+    Returns
+    -------
+    logging.Logger
+        Logger namespaced under ``python_magnetgmsh.<name>``.
+
+    Examples
+    --------
+    >>> from python_magnetgmsh.logging_config import get_logger
+    >>> logger = get_logger(__name__)
+    >>> logger.info("Processing geometry")
     """
     return logging.getLogger(f'python_magnetgmsh.{name}')

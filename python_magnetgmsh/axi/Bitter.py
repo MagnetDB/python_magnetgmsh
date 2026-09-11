@@ -1,4 +1,9 @@
-#!/usr/bin/env python3
+"""2D axisymmetric CAD generation for a single Bitter plate.
+
+Builds the Gmsh geometry for a Bitter (resistive magnet) plate, including
+its cooling slits (as thin cuts or, with ``thickslit``, as fully meshed
+annular regions) and physical groups for boundary conditions.
+"""
 
 import re
 
@@ -13,8 +18,22 @@ logger = get_logger(__name__)
 
 
 def gmsh_box(Bitter: Bitter, debug: bool = False) -> list:
-    """
-    get (boundingbox,size) for each slit
+    """Get the bounding box and mesh size for each cooling slit.
+
+    Parameters
+    ----------
+    Bitter : python_magnetgeo.Bitter.Bitter
+        Bitter plate geometry.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    list
+        One ``(bounding_box, half_width)`` pair per cooling slit, where
+        ``bounding_box`` is ``[xmin, z0, 0, xmax, z1, 0]`` [mm] and
+        ``half_width`` [mm] is half the slit's equivalent thickness.
+        Empty list if ``Bitter.coolingslits`` is ``None``.
     """
 
     if Bitter.coolingslits is None:
@@ -37,11 +56,35 @@ def gmsh_box(Bitter: Bitter, debug: bool = False) -> list:
 
 
 def gmsh_ids(Bitter: Bitter, AirData: tuple, thickslit: bool = False, debug: bool = False) -> tuple:
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for a Bitter plate.
 
-    thickslit: boolean, True for Thickslit else False
+    Builds one rectangle per axial section (HP end, turn sections, BP
+    end), then cuts or fragments in the cooling slits, and optionally
+    wraps the result in a surrounding air rectangle.
 
+    Parameters
+    ----------
+    Bitter : python_magnetgeo.Bitter.Bitter
+        Bitter plate geometry to build.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple to skip air domain generation.
+    thickslit : bool, optional
+        If True, model cooling slits as fully meshed annular regions cut
+        out of the conductor; if False, model them as zero-width crack
+        lines (fragmented in, not cut out).
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    tuple
+        ``(gmsh_ids, gmsh_cracks, Air_data)``: ``gmsh_ids`` is the list
+        of conductor surface tags (or, with cooling slits, a list of tag
+        lists per fragment), ``gmsh_cracks`` is the list of crack/slit
+        curve tags (empty when ``thickslit`` is True), and ``Air_data``
+        is ``(air_tag, dr_air, z0_air, dz_air)`` if an air domain was
+        created, else an empty tuple.
     """
     print(f"gmsh_ids: Bitter={Bitter.name}, thickslit={thickslit}")
 
@@ -165,8 +208,35 @@ def gmsh_bcs(
     thickslit: bool = False,
     debug: bool = False,
 ) -> dict:
-    """
-    retreive ids for bcs in gmsh geometry
+    """Create physical groups for boundary conditions on a Bitter plate.
+
+    Parameters
+    ----------
+    Bitter : python_magnetgeo.Bitter.Bitter
+        Bitter plate geometry.
+    mname : str
+        Name prefix for boundary condition names.
+    ids : tuple
+        ``(gmsh_ids, gmsh_cracks, Air_data)`` as returned by
+        :func:`gmsh_ids`.
+    thickslit : bool, optional
+        Whether cooling slits were modeled with thickness (must match
+        the value passed to :func:`gmsh_ids`).
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of boundary condition / physical group name (conductor
+        regions, ``HP``, ``BP``, ``Slit<i>``, and ``Air``/``ZAxis``/
+        ``Infty`` if an air domain is present) to its Gmsh physical tag.
+
+    Raises
+    ------
+    AssertionError
+        If the number of flattened conductor ids does not match the
+        number of physical names from ``Bitter.get_names()``.
     """
 
     defs = {}

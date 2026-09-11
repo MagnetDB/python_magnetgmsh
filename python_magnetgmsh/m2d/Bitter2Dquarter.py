@@ -1,3 +1,10 @@
+"""2D quarter-sector CAD/mesh generation for a Bitter plate.
+
+Variant of :mod:`~python_magnetgmsh.m2d.Bitter2D` that builds a
+quarter-turn sector (rather than one tie-rod pitch), with tie rod holes
+placed on a separate angular grid from the cooling slits.
+"""
+
 import logging
 import os
 import sys
@@ -28,8 +35,24 @@ logger = logging.getLogger(__name__)
 
 # TieRod
 def create_contour2d(x: float, y: float, contour2d: Contour2D):
-    """
-    create contour2d
+    """Create a Gmsh curve loop for a 2D contour, centered at ``(x, y)``.
+
+    Parameters
+    ----------
+    x : float
+        X coordinate [mm] of the contour's reference point.
+    y : float
+        Y coordinate [mm] of the contour's reference point.
+    contour2d : python_magnetgeo.Contour2D.Contour2D
+        Contour definition. If ``contour2d.name`` starts with
+        ``"circle"``, its diameter [mm] is parsed from the name (e.g.
+        ``"circle-10mm"``); otherwise the contour is built from
+        ``contour2d.points`` as a closed polyline.
+
+    Returns
+    -------
+    int
+        Gmsh curve loop tag.
     """
 
     _cl = None
@@ -57,8 +80,35 @@ def create_contour2d(x: float, y: float, contour2d: Contour2D):
 
 
 def gmsh2D_ids(Bitter: Bitter.Bitter, AirData: tuple, debug: bool = False) -> tuple:
-    """
-    create gmsh 2D geometry
+    """Create the Gmsh 2D CAD geometry for a quarter sector of a Bitter plate.
+
+    Builds a quarter-turn ring sector, cuts out the tie rod holes
+    (placed on their own angular grid) and cooling slit holes (skipping
+    any that coincide with a tie rod angle), and creates physical groups
+    for the plate surface, each slit/tie rod boundary, the innermost/
+    outermost slit boundaries (``slit0``/``slit<n+1>``), and the two
+    straight sector edges (``V0``, ``V1``).
+
+    Parameters
+    ----------
+    Bitter : python_magnetgeo.Bitter.Bitter
+        Bitter plate geometry to build.
+    AirData : tuple
+        Unused in this function; kept for interface consistency with the
+        ``.axi`` modules.
+    debug : bool, optional
+        Unused directly; kept for interface consistency (verbosity is
+        controlled via the module logger).
+
+    Returns
+    -------
+    tuple
+        ``(surface_ids, radial_bc_ids, slit_bc_ids, tierod_bc_ids)``:
+        ``surface_ids`` is a single-element list with the sector's
+        surface tag; ``radial_bc_ids`` is the list of ``slit0``/
+        ``slit<n+1>``/``V0``/``V1`` curve tags; ``slit_bc_ids`` and
+        ``tierod_bc_ids`` are the flattened lists of curve tags for each
+        cooling slit and tie rod hole boundary.
     """
     logger.info("Creating Bitter 2D quarter geometry")
 
@@ -206,6 +256,7 @@ def gmsh2D_ids(Bitter: Bitter.Bitter, AirData: tuple, debug: bool = False) -> tu
     # gmsh/model/occ/getBoundingBox
     # gmsh/model/occ/getEntitiesInBoundingBox
     def create_bcgroup(contour2d: int, subcontour2d: int, name: str):
+        """One-liner: create a named physical group from the curves bounding a hole's former bounding box."""
         xmin, ymin, zmin, xmax, ymax, zmax = gmsh.model.occ.getBoundingBox(2, subcontour2d)
         # print(f"boundingbox[{name}]: {[xmin, ymin, zmin, xmax, ymax, zmax]}")
         if abs(zmin - zmax) >= 1.0e-6:
@@ -373,9 +424,22 @@ def gmsh2D_ids(Bitter: Bitter.Bitter, AirData: tuple, debug: bool = False) -> tu
 
 
 def main():
+    """Build (and optionally mesh) a quarter sector of a Bitter plate (CLI entry point).
+
+    Parses command-line arguments, loads the geometry from a YAML
+    configuration file, generates the quarter-sector CAD via
+    :func:`gmsh2D_ids`, and optionally generates a mesh refined near the
+    slit/tie rod holes and radial boundaries. Takes no Python
+    parameters; all inputs come from ``sys.argv``.
+
+    Notes
+    -----
+    Mesh refinement uses Gmsh ``Distance``/``Threshold`` background
+    fields: finer near tie rod holes, cooling slit holes, and the
+    ``Rint``/``Rext`` boundaries, coarser (``--lc``) elsewhere.
+    """
     import argparse
 
-    """Console script for python_magnetgeo."""
     parser = argparse.ArgumentParser()
 
     parser.add_argument("filename", help="name of the model to be loaded (yaml file)", type=str)

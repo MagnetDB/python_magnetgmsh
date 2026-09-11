@@ -27,7 +27,7 @@ Python Magnet Gmsh provides tools to create CAD and mesh files using Gmsh for hi
 
 ## Requirements
 
-- **Python**: 3.9 or higher
+- **Python**: 3.13 or higher
 - **python_magnetgeo**: 1.0.0 or higher (< 2.0.0)
 - **Gmsh**: 4.13.1 or higher
 - **PyYAML**: 6.0 or higher

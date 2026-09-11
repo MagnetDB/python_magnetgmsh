@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
 # encoding: UTF-8
 
 """Enable to define mesh hypothesis (aka params) for Gmsh surfacic and volumic meshes"""
+
+from __future__ import annotations
+
 import re
 
 from python_magnetgeo.Assembly import Assembly
@@ -25,32 +27,27 @@ ObjectType = Assembly | Bitters | Supras | Insert | Bitter | Supra | Screen | He
 
 
 class MeshData(YAMLObjectBase):
-    """
-    Name:
-    Object: geometry (either Insert, Helix, Ring, Lead)
+    """3D mesh size (characteristic length) hypotheses, by region.
 
-    AlgoSurf
-    Algo3D
+    Mesh hypotheses (in the Salome sense) are stored per surface region,
+    keyed by the region's physical group name (as produced by the
+    geometry object's ``get_names()``), each mapping to a dict with a
+    ``lc`` characteristic length [mm]. Instances are loaded from / saved
+    to a YAML file via :class:`~python_magnetgeo.base.YAMLObjectBase`
+    (``from_yaml`` / :meth:`dump`), or built from scratch with
+    :meth:`default`.
 
-    Mesh hypothesys in Salome sens are stored by groups: Helices, Rings, Leads, Air, ...
-    Each group consist of a list of:
-       SurfName, SurfHypoth, SurfColor
-       where SurfHypoth: Lc
-    for AlgoSurface Hypoths.
-    SurfName are taken from Object cfg file (Objects means either Helix, Ring or CurrentLead)
-
-    Opts:
-       MakeGroupsOfDomains,
-       KeepFiles,
-       RemoveLogOnSuccess,
-       MaximumMemory,
-
-    ATTENTION:
-           The order of definition is also important?
-
-    def Default(...): define Defaults Hypothesys
-    def Load(...): load Hypothesys
-    def Dump(...): save Hypothesys
+    Attributes
+    ----------
+    name : str
+        Name of this mesh data set (also used as the default YAML
+        filename stem).
+    algosurf : str
+        Gmsh 2D surface meshing algorithm name (e.g. ``"BLSURF"``).
+    algo3D : str
+        Gmsh 3D volume meshing algorithm name (e.g. ``"BLSURF"``).
+    mesh_dict : dict
+        Mapping of region name to ``{"lc": characteristic_length}``.
     """
 
     yaml_tag = "MeshData"
@@ -62,7 +59,19 @@ class MeshData(YAMLObjectBase):
         algo3D: str = "BLSURF",
         mesh_dict: dict | None = None,
     ):
-        """constructor"""
+        """Initialize a MeshData instance.
+
+        Parameters
+        ----------
+        name : str
+            Name of this mesh data set.
+        algosurf : str, optional
+            Gmsh 2D surface meshing algorithm name, by default ``"BLSURF"``.
+        algo3D : str, optional
+            Gmsh 3D volume meshing algorithm name, by default ``"BLSURF"``.
+        mesh_dict : dict, optional
+            Initial region-to-mesh-size mapping; empty dict if ``None``.
+        """
         self.name = name
         self.algosurf = algosurf
         self.algo3D = algo3D
@@ -71,25 +80,48 @@ class MeshData(YAMLObjectBase):
         self.mesh_dict = mesh_dict if mesh_dict is not None else {}
 
     def __repr__(self):
-        """representation"""
+        """One-liner: repr string for a MeshData instance."""
         return f"{self.__class__.__name__}(name={self.name!r}, algosurf={self.algosurf!r}, algo3D={self.algo3D!r}, mesh_dict={self.mesh_dict!r})"
 
     def algo2d(self, algosurf):
+        """One-liner: set the 2D surface meshing algorithm (not yet implemented)."""
         logger.warning("Setting surfacic mesh algorithm not implemented yet")
 
     def algo3d(self, algo):
+        """One-liner: set the 3D volume meshing algorithm (not yet implemented)."""
         logger.warning("Setting volumic mesh algorithm not implemented yet")
 
     def part_default(self, H: Helix | Bitter | Supra | Screen | Ring, addname: str = ""):
-        """
-        Define default mesh params for Helix
+        """Get the default characteristic mesh length for a geometry part.
+
+        Parameters
+        ----------
+        H : Helix or Bitter or Supra or Screen or Ring
+            Geometry part providing ``get_lc()``.
+        addname : str, optional
+            Unused; kept for interface consistency with callers.
+
+        Returns
+        -------
+        float
+            Characteristic mesh length [mm] from ``H.get_lc()``.
         """
         logger.debug(f"part_default: name={H.name}, lc={H.get_lc}")
         return H.get_lc()
 
     def air_default(self, Data: tuple):
-        """
-        Define default mesh params for Air
+        """Get default characteristic mesh lengths for the air domain.
+
+        Parameters
+        ----------
+        Data : tuple
+            ``(r0_air, z0_air, dr_air, dz_air)`` air domain box [mm].
+
+        Returns
+        -------
+        list of float
+            ``[infty, Biotshell]``: characteristic mesh length [mm] for
+            the far-field boundary and for the Biot-Savart shell region.
         """
 
         # Retreive main characteristics
@@ -112,8 +144,40 @@ class MeshData(YAMLObjectBase):
         workingDir: str = "",
         debug: bool = False,
     ):
-        """
-        Define default mesh params
+        """Build default mesh size hypotheses for a geometry object and store them.
+
+        Recurses into composite geometries (Assembly, Bitters, Supras) by
+        calling itself on each contained magnet; for a single magnet
+        (Screen, Bitter, Supra, Insert) it derives one region name per
+        surface part (accounting for Supra's string-valued ``detail``
+        level) and assigns each the part's default characteristic length
+        via :meth:`part_default`. Adds ``"Air"`` and ``"Biot"`` entries
+        if ``Air`` is given.
+
+        Parameters
+        ----------
+        mname : str
+            Name prefix used to build region names.
+        Object : ObjectType
+            Geometry object to build mesh hypotheses for.
+        Air : tuple
+            Air domain box; pass an empty tuple to skip air mesh
+            hypotheses.
+        workingDir : str, optional
+            Unused directly here; passed through to recursive calls.
+        debug : bool, optional
+            Enable verbose part-name resolution for Bitter/Insert/Supra.
+
+        Returns
+        -------
+        dict
+            The resulting ``mesh_dict``, also stored on ``self.mesh_dict``.
+
+        Raises
+        ------
+        RuntimeError
+            If a Supra's ``detail`` is not one of the known values
+            (``"None"``, ``"dblpancake"``, ``"pancake"``, ``"tape"``).
         """
 
         logger.info(f"Creating default MeshData for {Object.name}")
@@ -265,6 +329,19 @@ class MeshData(YAMLObjectBase):
 
     @classmethod
     def from_dict(cls, values):
+        """Build a MeshData instance from a plain dict.
+
+        Parameters
+        ----------
+        values : dict
+            Mapping with optional ``"name"``, ``"algosurf"``,
+            ``"algo3D"`` and ``"mesh_dict"`` keys.
+
+        Returns
+        -------
+        MeshData
+            New instance built from ``values``.
+        """
         name = values.get("name", "")
         mesh_dict = values.get("mesh_dict", {})
         algosurf = values.get("algosurf", "BLSURF")
@@ -277,8 +354,17 @@ class MeshData(YAMLObjectBase):
         )
 
     def dump(self, filename: str | None = None):
-        """
-        Save mesh_dict to YAML file using proper YAML serialization with tags
+        """Save this MeshData to a YAML file, tagged for round-trip loading.
+
+        Parameters
+        ----------
+        filename : str, optional
+            Output path. Defaults to ``"{self.name}.yaml"``.
+
+        Raises
+        ------
+        FileExistsError
+            If the target file already exists.
         """
         from pathlib import Path
 
@@ -298,6 +384,39 @@ class MeshData(YAMLObjectBase):
 
 
 def createMeshData(prefix: str, Object, filename: str, AirData: tuple, algo2d: str, algo3d: str):
+    """Load MeshData from ``{filename}.yaml`` if present, else create and save defaults.
+
+    Parameters
+    ----------
+    prefix : str
+        Name prefix passed to :meth:`MeshData.default` when defaults
+        must be generated.
+    Object : ObjectType
+        Geometry object to build default mesh hypotheses for if no
+        existing YAML file is found.
+    filename : str
+        Base filename (without ``.yaml`` extension) to load from / save
+        to.
+    AirData : tuple
+        Air domain box passed through to :meth:`MeshData.default`.
+    algo2d : str
+        Unused directly here; kept for interface consistency with
+        :func:`~python_magnetgmsh.axi.MeshAxiData.createMeshAxiData`.
+    algo3d : str
+        Unused directly here; kept for interface consistency with
+        :func:`~python_magnetgmsh.axi.MeshAxiData.createMeshAxiData`.
+
+    Returns
+    -------
+    MeshData
+        The loaded or newly created and saved instance.
+
+    Raises
+    ------
+    RuntimeError
+        If ``{filename}.yaml`` exists but fails to parse, or if loading
+        fails for any other unexpected reason.
+    """
     import os
 
     from python_magnetgeo.utils import ObjectLoadError
@@ -323,7 +442,7 @@ def createMeshData(prefix: str, Object, filename: str, AirData: tuple, algo2d: s
         _MeshData = MeshData(filename)
         _MeshData.default(prefix, Object, AirData)
         _MeshData.dump()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise RuntimeError(f"Failed to load MeshData from {filename}: {e}")
 
     return _MeshData

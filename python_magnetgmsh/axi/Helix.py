@@ -19,8 +19,20 @@ logger = get_logger(__name__)
 
 
 def gmsh_box(Helix: Helix, debug: bool = False) -> list:
-    """
-    get (boundingbox,size) for each slit
+    """Get the bounding box of the helix conductor.
+
+    Parameters
+    ----------
+    Helix : python_magnetgeo.Helix.Helix
+        Helix geometry.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    list
+        Single-element list containing ``[r_min, z_min, r_max, z_max]``
+        [mm].
     """
 
     boxes = []
@@ -29,15 +41,34 @@ def gmsh_box(Helix: Helix, debug: bool = False) -> list:
 
 
 def gmsh_chamfer(r: float, z: float, chamfer: Chamfer, debug: bool = False) -> int:
-    """
-    create gmsh chamfer
+    """Create a chamfer cut surface at a helix corner.
 
-    *___ *
-    |   /
-    |  /
-    | /
-    |/
-    *
+    ::
+
+        *___ *
+        |   /
+        |  /
+        | /
+        |/
+        *
+
+    Parameters
+    ----------
+    r : float
+        Radial coordinate [mm] of the corner to chamfer.
+    z : float
+        Axial coordinate [mm] of the corner to chamfer.
+    chamfer : python_magnetgeo.Chamfer.Chamfer
+        Chamfer definition (``side`` HP/BP, ``rside`` rint/rext, ``alpha``,
+        length ``l``) used to compute the cut geometry.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    int
+        Gmsh surface tag of the chamfer cut region, to be subtracted
+        from the conductor.
     """
 
     side = chamfer.side  # HP/BP
@@ -89,8 +120,29 @@ def gmsh_chamfer(r: float, z: float, chamfer: Chamfer, debug: bool = False) -> i
 
 
 def gmsh_ids(Helix: Helix, AirData: tuple, debug: bool = False) -> tuple:
-    """
-    create gmsh geometry
+    """Create the Gmsh CAD geometry for a helix conductor.
+
+    Builds one rectangle per turn section, applying HP/BP chamfer cuts
+    where defined, and optionally wraps the result in a surrounding air
+    rectangle.
+
+    Parameters
+    ----------
+    Helix : python_magnetgeo.Helix.Helix
+        Helix geometry to build.
+    AirData : tuple of float
+        ``(infty_Rratio, infty_Zratio)`` air domain ratios; pass an empty
+        tuple to skip air domain generation.
+    debug : bool, optional
+        Enable debug output; also launches the Gmsh GUI mid-build.
+
+    Returns
+    -------
+    tuple
+        ``(gmsh_ids, air_info)``: ``gmsh_ids`` is the list of conductor
+        surface tags (HP end, turn sections, BP end); ``air_info`` is
+        ``(air_tag, dr_air, z0_air, dz_air)`` if an air domain was
+        created, else an empty tuple.
     """
 
     # TODO get axi model
@@ -161,8 +213,25 @@ def gmsh_ids(Helix: Helix, AirData: tuple, debug: bool = False) -> tuple:
 
 
 def gmsh_bcs(Helix: Helix, mname: str, ids: tuple, debug: bool = False) -> dict:
-    """
-    retreive ids for bcs in gmsh geometry
+    """Create physical groups for boundary conditions on a helix conductor.
+
+    Parameters
+    ----------
+    Helix : python_magnetgeo.Helix.Helix
+        Helix geometry.
+    mname : str
+        Name prefix for physical group names.
+    ids : tuple
+        ``(H_ids, Air_data)`` as returned by :func:`gmsh_ids`.
+    debug : bool, optional
+        Enable debug output.
+
+    Returns
+    -------
+    dict
+        Mapping of physical group name (``<prefix>Cu<i>`` for each turn
+        section, ``<prefix>rInt``, ``<prefix>rExt``) to its Gmsh physical
+        tag. ``rInt``/``rExt`` ranges account for any HP/BP chamfers.
     """
     # print(f"Helix/gmsh_ids: ids={ids}")
     defs = {}
