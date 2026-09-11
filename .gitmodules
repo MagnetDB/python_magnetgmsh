@@ -1,0 +1,4 @@
+[submodule "python_magnetgeo"]
+	path = python_magnetgeo
+	url = git@github.com:MagnetDB/python_magnetgeo.git
+	branch = msite_to_assembly
