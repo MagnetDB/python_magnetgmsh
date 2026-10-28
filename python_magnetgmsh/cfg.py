@@ -44,7 +44,9 @@ from __future__ import annotations
 
 import logging
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TypedDict
 
 # Lazy loading import - automatically detects geometry type
 from python_magnetgeo.utils import getObject
@@ -99,6 +101,14 @@ class GeometryLoadResult:
     solid_names: list[str] = field(default_factory=list)
     channels: dict | list | None = None
     isolants: dict | list | None = None
+
+
+class _ActionEntry(TypedDict):
+    """One :data:`action_dict` dispatch table entry."""
+
+    run: Callable[..., GeometryLoadResult]
+    msg: str
+
 
 def Supra_Gmsh(
     mname: str, cad: Supra.Supra, gname: str, is2D: bool, verbose: bool = False
@@ -513,8 +523,8 @@ def Supras_Gmsh(
     logger.info("Loading Supras geometry collection")
     logger.debug(f"Supras_Gmsh: mname={mname}, gname={gname}, is2D={is2D}")
     solid_names = []
-    channels = []
-    isolants = []
+    channels: list = []
+    isolants: list = []
 
     prefix = ""
     if mname:
@@ -578,14 +588,14 @@ def Magnet_Gmsh(
     logger.info(f"Loading magnet: {pname}")
     logger.debug(f"Magnet_Gmsh: mname={mname}, gname={gname}, type={type(cad).__name__}")
     solid_names = []
-    channels = []
-    isolants = []
+    channels: list = []
+    isolants: list = []
 
     # logger.debug(f'cad: {cad}, type={type(cad)}')
     _res = action_dict[type(cad)]["run"](mname, cad, pname, is2D, verbose)
     solid_names += _res.solid_names
-    channels += _res.channels
-    isolants += _res.isolants
+    channels += _res.channels or []
+    isolants += _res.isolants or []
     logger.debug(f"Magnet_Gmsh: {cad.name} processed [{len(solid_names)} solids]")
     return GeometryLoadResult(name=pname, solid_names=solid_names, channels=channels, isolants=isolants)
 
@@ -652,7 +662,7 @@ def Assembly_Gmsh(
     logger.debug(f"Assembly_Gmsh: gname={gname}, is2D={is2D}")
     # logger.debug("Assembly Channels:", cad.get_channels())
 
-    solid_names = []
+    solid_names: list[str] = []
     Channels = cad.get_channels("")
     Isolants = cad.get_isolants("")
 
@@ -676,7 +686,7 @@ def MSite_Gmsh(
     )
     return Assembly_Gmsh(mname, cad, gname, is2D, verbose)
 
-action_dict = {
+action_dict: dict[type, _ActionEntry] = {
     Bitter: {"run": Bitter_Gmsh, "msg": "Bitter"},
     Bitters: {"run": Bitters_Gmsh, "msg": "Bitters"},
     Supra: {"run": Supra_Gmsh, "msg": "Supra"},
