@@ -486,7 +486,7 @@ def main():
         gmsh.option.setNumber("Mesh.Algorithm", MeshAlgo2D[args.algo2d])
 
         # scaling
-        unit = 1
+        unit: float = 1
         if args.scaling:
             unit = 0.001
             gmsh.option.setNumber("Geometry.OCCScaling", unit)
@@ -573,7 +573,7 @@ def main():
 
         # TODO create 2D mesh
         gmsh.option.setNumber("Mesh.SaveAll", 1)
-        meshfilename = args.filename.replace(".yaml", "-2D")
+        meshfilename = args.filename.replace(".yaml", "-2Dquarter")
         gmsh.write(meshfilename + ".msh")
 
     gmsh.model.occ.synchronize()
