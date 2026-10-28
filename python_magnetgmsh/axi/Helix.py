@@ -8,6 +8,7 @@ Provides definition for Helix:
 * Model 3D: actual 3D CAD
 * Shape: definition of Shape eventually added to the helical cut
 """
+
 import gmsh
 from python_magnetgeo.Chamfer import Chamfer
 from python_magnetgeo.Helix import Helix
@@ -74,7 +75,7 @@ def gmsh_chamfer(r: float, z: float, chamfer: Chamfer, debug: bool = False) -> i
     side = chamfer.side  # HP/BP
     rside = chamfer.rside  # rint/rext
     alpha = chamfer.alpha
-    L = float(chamfer.l)
+    L = float(chamfer.length)
     cradius = chamfer.getDr()
     logger.debug(
         f"gmsh_chamfer: side={side}, rside={rside}, alpha={alpha}, L={L}, cradius={cradius}, r={r}, z={z}"
@@ -114,7 +115,7 @@ def gmsh_chamfer(r: float, z: float, chamfer: Chamfer, debug: bool = False) -> i
             contour = gmsh.model.occ.addCurveLoop([P0P2, P2P1, P1P0])
 
     gmsh.model.occ.synchronize()
-    surf = gmsh.model.occ.addPlaneSurface([contour])
+    surf: int = gmsh.model.occ.addPlaneSurface([contour])
     logger.debug(f"gmsh_chamfer surf: {surf}")
     return surf
 
@@ -235,7 +236,7 @@ def gmsh_bcs(Helix: Helix, mname: str, ids: tuple, debug: bool = False) -> dict:
     """
     # print(f"Helix/gmsh_ids: ids={ids}")
     defs = {}
-    (H_ids, _Air_data) = ids
+    H_ids, _Air_data = ids
 
     prefix = ""
     if mname:
