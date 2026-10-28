@@ -90,7 +90,7 @@ class Insert:
 
         # Generate all helices
         helices_ids = []
-        ignore_ids = []
+        ignore_ids: list[int] = []
         for i, helix in enumerate(self.helices):
             helix_ids = helix.generate(ignore_ids)
             ignore_ids.extend(helix_ids)
@@ -111,11 +111,13 @@ class Insert:
             # position ring on z (ring(i): Helix(i) to Helix(i+1) )
             _z = 0
             if i % 2 == 0:
-                _z = self.helices[i].config.z2
+                _z = self.helices[i].z[-1]  # config.z2
             else:
-                _z = -(self.helices[i].config.z1 + self.rings[i].config.h)
+                _z = -(
+                    self.helices[i].z[0] + abs(self.rings[i].z[1] - self.rings[i].z[0])
+                )  # config.h
 
-            _z += +self.helices[i].config.z_offset
+            ## not needed would be need for Assembly ## _z += +self.config.z_offset
 
             logger.debug(f"  Translating ring R[{i+1}] to z={_z}")
             gmsh.model.occ.translate([(3, ring_id[0])], 0, 0, _z)
