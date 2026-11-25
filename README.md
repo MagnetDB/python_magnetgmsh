@@ -62,6 +62,147 @@ pip install -e .
 pip install -i https://gmsh.info/python-packages-dev --force-reinstall --no-cache-dir gmsh
 ```
 
+## Containers
+
+Three container recipes are provided, all based on `python:3.13-slim-trixie` (Debian 13) and using [uv](https://docs.astral.sh/uv/) for installation:
+
+| Recipe | Purpose |
+|---|---|
+| [docker/Dockerfile](docker/Dockerfile) | Docker image with `python_magnetgmsh` installed, OpenGL support |
+| [singularity/singularity.def](singularity/singularity.def) | Singularity/Apptainer image with `python_magnetgmsh` installed |
+| [.devcontainer/](.devcontainer/) | VS Code development container, OpenGL support |
+
+The Docker and Singularity images install `python_magnetgmsh` from GitHub into a virtual env in `/opt/magnetgmsh` (on the `PATH`). `python_magnetgeo` is installed from the git source declared in `[tool.uv.sources]` in `pyproject.toml`. Both recipes take the same build arguments:
+
+| Argument | Default |
+|---|---|
+| `PYTHON_VERSION` | `3.13` |
+| `UV_VERSION` | `0.13.5` |
+| `MAGNETGMSH_REPO` | `https://github.com/MagnetDB/python_magnetgmsh.git` |
+| `MAGNETGMSH_BRANCH` | `msite_to_assembly` |
+
+### Docker
+
+```bash
+# Build (the recipe copies no files, any build context works)
+docker build -t magnetgmsh -f docker/Dockerfile docker
+docker build --build-arg MAGNETGMSH_BRANCH=main -t magnetgmsh -f docker/Dockerfile docker
+
+# Run on files in the current directory
+docker run --rm -v $PWD:/data magnetgmsh python_magnetgmsh ...
+```
+
+To use the gmsh GUI (`--show`), forward the X11 display and choose how OpenGL is rendered:
+
+```bash
+X11="-e DISPLAY -e XAUTHORITY=/tmp/.xauth -v $XAUTHORITY:/tmp/.xauth:ro -v /tmp/.X11-unix:/tmp/.X11-unix"
+
+# NVIDIA GPU (requires the NVIDIA container toolkit)
+docker run --rm -it $X11 --gpus all magnetgmsh ...
+# NVIDIA GPU on a hybrid laptop (display on the integrated GPU)
+docker run --rm -it $X11 --gpus all \
+    -e __NV_PRIME_RENDER_OFFLOAD=1 -e __GLX_VENDOR_LIBRARY_NAME=nvidia magnetgmsh ...
+# Intel/AMD GPU
+docker run --rm -it $X11 --device /dev/dri magnetgmsh ...
+# No GPU (software rendering)
+docker run --rm -it $X11 -e LIBGL_ALWAYS_SOFTWARE=1 magnetgmsh ...
+```
+
+Check which renderer is used with `glxinfo -B` (package `mesa-utils`).
+
+### Singularity / Apptainer
+
+```bash
+sudo singularity build magnetgmsh.sif singularity/singularity.def
+sudo singularity build --build-arg MAGNETGMSH_BRANCH=main magnetgmsh.sif singularity/singularity.def
+
+singularity run  magnetgmsh.sif --help        # runs python_magnetgmsh
+singularity exec magnetgmsh.sif python_xao2gmsh --help
+singularity shell magnetgmsh.sif
+singularity test magnetgmsh.sif
+```
+
+Singularity shares the host display, `/dev` (so `/dev/dri`) and environment by default. To use the gmsh GUI (`--show`):
+
+```bash
+# bind the X11 authorization cookie when it is outside $HOME and /tmp (e.g. /run/user/... on GNOME)
+B="-B $XAUTHORITY"
+
+# NVIDIA GPU: --nv binds the host NVIDIA driver libraries
+singularity exec $B --nv magnetgmsh.sif python_magnetgmsh ...
+# NVIDIA GPU on a hybrid laptop (display on the integrated GPU)
+__GLX_VENDOR_LIBRARY_NAME=nvidia singularity exec $B --nv magnetgmsh.sif python_magnetgmsh ...
+# NVIDIA GPU, libraries set up by nvidia-container-cli (NVIDIA Container Toolkit)
+NVIDIA_DRIVER_CAPABILITIES=graphics,utility singularity exec $B --nv --nvccli magnetgmsh.sif python_magnetgmsh ...
+# Intel/AMD GPU
+singularity exec $B magnetgmsh.sif python_magnetgmsh ...
+# No GPU (software rendering)
+LIBGL_ALWAYS_SOFTWARE=1 singularity exec $B magnetgmsh.sif python_magnetgmsh ...
+```
+
+### VS Code Dev Container
+
+Open the repository in VS Code and run **Dev Containers: Reopen in Container**. On creation, `python_magnetgmsh` and the `python_magnetgeo` submodule are installed in editable mode, with the `dev` and `docs` extras, in the uv virtual env `~/.venv` (active by default).
+
+- The NVIDIA GPU is used when the NVIDIA container toolkit is installed (`hostRequirements.gpu: optional`), otherwise Mesa on `/dev/dri` (Intel/AMD).
+- The X11 display is forwarded, so the gmsh GUI works from the container.
+- `../python_magnetsetup/data` is mounted on `/data`: this directory must exist on the host.
+
+To reinstall after changing dependencies:
+
+```bash
+uv pip install -e '.[dev,docs]' && uv pip install -e ./python_magnetgeo
+```
+
+### Things to Know
+
+**All containers**
+
+- The Docker and Singularity images install `python_magnetgmsh` from GitHub: they contain what is pushed on the selected branch, not your local changes.
+- The `python_magnetgeo` submodule uses an ssh url (`git@github.com:...`). The recipes rewrite it to https during the build so it can be fetched anonymously.
+
+**OpenGL**
+
+- With Docker, always pass `--device /dev/dri` or `-e LIBGL_ALWAYS_SOFTWARE=1` when the display is forwarded. Otherwise Mesa tries the host GPU driver without access to the GPU and hangs instead of falling back to software rendering. The dev container always passes `/dev/dri`.
+- On hybrid laptops (NVIDIA PRIME), the X server runs on the integrated GPU and selects Mesa:
+  - Docker: `--gpus all` alone renders on the NVIDIA GPU through Mesa's Vulkan layer (zink). Set `__NV_PRIME_RENDER_OFFLOAD=1` and `__GLX_VENDOR_LIBRARY_NAME=nvidia` to use the NVIDIA OpenGL driver.
+  - Singularity: `--nv` alone renders on the integrated GPU. Set `__GLX_VENDOR_LIBRARY_NAME=nvidia` to use the NVIDIA GPU.
+  - Dev container: `__GLX_VENDOR_LIBRARY_NAME=nvidia` is set automatically when the NVIDIA driver is present, for processes started from a bash shell.
+
+  On a desktop where the display is connected to the NVIDIA GPU, `--gpus all` (Docker) or `--nv` (Singularity) is enough.
+- If `singularity exec --nv` warns `could not retrieve ld cache: ... /usr/sbin/ldconfig.real: no such file` and `Could not find any nv libraries on this host!`, the host `singularity.conf` points to an `ldconfig` that does not exist (e.g. SingularityCE package on Ubuntu 26.04). An administrator must set `ldconfig path = /usr/sbin/ldconfig` in `/etc/singularity/singularity.conf`, or switch to `--nvccli` (see below).
+- `--nvccli` makes Singularity use `nvidia-container-cli` from the NVIDIA Container Toolkit, as Docker does with `--gpus all`, instead of its own library list (`nvliblist.conf`) and the host `ldconfig` cache:
+  - It requires the NVIDIA Container Toolkit on the host and its path in `/etc/singularity/singularity.conf`, otherwise Singularity fails with `path to "nvidia-container-cli" not set in singularity.conf`. To also make `--nv` use it by default:
+
+    ```
+    nvidia-container-cli path = /usr/bin/nvidia-container-cli
+    use nvidia-container-cli = yes
+    ```
+  - Only the libraries for the capabilities in `NVIDIA_DRIVER_CAPABILITIES` are added. OpenGL needs `graphics`: set `NVIDIA_DRIVER_CAPABILITIES=graphics,utility` on the command line, since `nvidia-container-cli` runs before the container environment is set up.
+  - The container must be writable: Singularity adds a temporary writable overlay (`--writable-tmpfs`) for a read-only SIF image. Check the Singularity documentation for restrictions in setuid installations.
+  - On hybrid laptops, `__GLX_VENDOR_LIBRARY_NAME=nvidia` is still needed.
+  - Not tested yet with this image.
+- Non-NVIDIA GPUs are supported through the Mesa drivers of the image (Mesa 25.0.7), not the host's driver:
+
+  | GPU | Mesa driver |
+  |---|---|
+  | Intel | `i915`, `crocus`, `iris` |
+  | AMD | `r300`, `r600`, `radeonsi` |
+  | NVIDIA without the NVIDIA driver | `nouveau` |
+  | Virtual machines | `virtio_gpu`, `vmwgfx` |
+  | No GPU | `swrast` (llvmpipe) |
+
+  GPUs more recent than this Mesa version may not be supported; use `LIBGL_ALWAYS_SOFTWARE=1` in that case.
+- Without the NVIDIA container toolkit (Docker) or `--nv` (Singularity), an NVIDIA GPU can still be used through `/dev/dri` with the `nouveau` driver (slower), provided the host uses `nouveau` rather than the NVIDIA proprietary driver.
+- EGL (`eglinfo`) does not work in the Docker containers. gmsh uses GLX for its GUI and image export, so it is not affected.
+
+**Dev container**
+
+- Linux hosts only: it needs `/dev/dri` and the X11 socket.
+- The X11 authorization cookie (`$XAUTHORITY`) is mounted when the container is created. On GNOME its file name changes at each login: run **Dev Containers: Rebuild Container** after logging in again.
+- Do not use `uv sync`: it replaces the editable `python_magnetgeo` submodule with its git source.
+- From the repository root, the `python_magnetgeo/` submodule directory shadows the installed package. Run modules with `python -P -m python_magnetgmsh.cli ...` or use the installed commands.
+
 ## Quick Start
 
 ### Method 1: Using Command-Line Tools
@@ -309,7 +450,7 @@ The following features are planned for future releases:
 - [ ] Fix mesh generation in CLI (Axi only)
 - [ ] Fix 3D mesh in XAO format
 - [ ] Create proper boundary conditions for Supra structures
-- [ ] Create Docker/Singularity image
+- [x] Create Docker/Singularity image
 - [ ] Use Gmsh loading XAO feature starting from gmsh 4.14
 
 ## Development
