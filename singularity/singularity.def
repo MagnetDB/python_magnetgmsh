@@ -1,0 +1,92 @@
+Bootstrap: docker
+From: python:{{ PYTHON_VERSION }}-slim-trixie
+
+%arguments
+    PYTHON_VERSION=3.13
+    UV_VERSION=0.13.5
+    MAGNETGMSH_REPO=https://github.com/MagnetDB/python_magnetgmsh.git
+    MAGNETGMSH_BRANCH=msite_to_assembly
+
+%labels
+    Author christophe.trophime@lncmi.cnrs.fr
+    Maintainer Christophe Trophime
+    Maintainer_email christophe.trophime@lncmi.cnrs.fr
+    Version 1.0
+    Description python_magnetgmsh: HiFiMagnet CAD and meshes with Gmsh
+    Python {{ PYTHON_VERSION }}
+    Branch {{ MAGNETGMSH_BRANCH }}
+
+%help
+    Container with python_magnetgmsh and python_magnetgeo installed with uv
+    in /opt/magnetgmsh (python {{ PYTHON_VERSION }}, Debian trixie slim).
+
+    Build (defaults: python 3.13, branch msite_to_assembly):
+        sudo singularity build magnetgmsh.sif singularity/singularity.def
+        sudo singularity build --build-arg MAGNETGMSH_BRANCH=main \
+            magnetgmsh.sif singularity/singularity.def
+
+    Usage:
+        singularity run  magnetgmsh.sif --help
+        singularity exec magnetgmsh.sif python_magnetgmsh --help
+        singularity exec magnetgmsh.sif python_xao2gmsh --help
+        singularity shell magnetgmsh.sif
+
+%environment
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export VIRTUAL_ENV=/opt/magnetgmsh
+    export PATH=/opt/magnetgmsh/bin:$PATH
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+
+    # Runtime libraries needed by libgmsh.so bundled in the gmsh wheel
+    # (git is only needed at build time to fetch the sources)
+    apt-get update
+    apt-get -y install --no-install-recommends \
+        ca-certificates git figlet \
+        libgl1 libglu1-mesa libgomp1 libstdc++6 zlib1g \
+        libx11-6 libxext6 libxfixes3 libxrender1 libxcursor1 \
+        libxft2 libxinerama1 libfontconfig1
+
+    # uv
+    python3 -m pip install --no-cache-dir --root-user-action=ignore "uv=={{ UV_VERSION }}"
+
+    # python_magnetgmsh (python_magnetgeo comes from its tool.uv.sources)
+    export UV_NO_CACHE=1
+    export UV_PYTHON_DOWNLOADS=never
+    export UV_COMPILE_BYTECODE=1
+    export UV_LINK_MODE=copy
+    # the python_magnetgeo submodule uses an ssh url: fetch it anonymously over https
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf
+    export GIT_CONFIG_VALUE_0=git@github.com:
+    uv venv --python /usr/local/bin/python3 /opt/magnetgmsh
+    uv pip install --python /opt/magnetgmsh/bin/python \
+        "python_magnetgmsh @ git+{{ MAGNETGMSH_REPO }}@{{ MAGNETGMSH_BRANCH }}"
+
+    # Clean up
+    apt-get -y purge git
+    apt-get -y autoremove --purge
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+    # Custom motd
+    cat > /.singularity.d/env/99-motd.sh <<'EOF'
+case $0 in
+    /.singularity.d/actions/shell)
+        figlet MagnetGmsh
+        echo
+        echo "Hello $USER from shell" ;;
+esac
+EOF
+    chmod 755 /.singularity.d/env/99-motd.sh
+
+%runscript
+    exec python_magnetgmsh "$@"
+
+%test
+    set -e
+    python -c "import python_magnetgeo, python_magnetgmsh, gmsh; gmsh.initialize(); print('gmsh', gmsh.__version__); gmsh.finalize()"
+    python_magnetgmsh --help > /dev/null

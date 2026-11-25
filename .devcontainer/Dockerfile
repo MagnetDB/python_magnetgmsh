@@ -1,17 +1,18 @@
-#FROM nvidia/opengl:1.2-glvnd-runtime-ubuntu20.04
-#FROM trophime/opengl:1.2-glvnd-runtime-debian11
-FROM trophime/opengl:1.3.2-runtime-debian12
+# syntax=docker/dockerfile:1
+ARG PYTHON_VERSION=3.13
+ARG UV_VERSION=0.13.5
 
-USER root
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+FROM python:${PYTHON_VERSION}-slim-trixie
+
+COPY --from=uv /uv /uvx /usr/local/bin/
 
 # Avoid warnings by switching to noninteractive
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Setup demo environment variables
-ENV LANG=en_US.UTF-8 \
-    LANGUAGE=en_US.UTF-8 \
-    LC_ALL=C.UTF-8 \
-    OMPI_MCA_btl_vader_single_copy_mechanism=none
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
 
 # This Dockerfile adds a non-root user with sudo access. Use the "remoteUser"
 # property in devcontainer.json to use it. On Linux, the container user's GID/UIDs
@@ -21,59 +22,53 @@ ARG USERNAME=feelpp
 ARG USER_UID=1001
 ARG USER_GID=$USER_UID
 
-# Configure apt and install packages
-RUN apt-get update \
-    && apt-get -y install --no-install-recommends apt-utils dialog 2>&1 \
-    # \
-    # Verify git, process tools, lsb-release (useful for CLI installs) installed\
-    && apt-get -y install git git-lfs nano vim-nox iproute2 procps lsb-release \
+# OpenGL support (same setup as the nvidia/opengl glvnd runtime images):
+# - libglvnd dispatches GL/GLX/EGL calls to the vendor library available at runtime:
+#   the NVIDIA driver injected by the NVIDIA container toolkit (--gpus all, see
+#   hostRequirements.gpu in devcontainer.json), or Mesa (Intel/AMD through /dev/dri,
+#   llvmpipe software rendering otherwise)
+ENV NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=graphics,utility
+COPY <<'EOF' /usr/share/glvnd/egl_vendor.d/10_nvidia.json
+{
+    "file_format_version" : "1.0.0",
+    "ICD" : {
+        "library_path" : "libEGL_nvidia.so.0"
+    }
+}
+EOF
+
+# Development tools, OpenGL libraries and runtime libraries needed by libgmsh.so
+# bundled in the gmsh wheel (OpenGL/X11 are also used by the gmsh GUI via DISPLAY)
+RUN echo "/usr/local/nvidia/lib" >> /etc/ld.so.conf.d/nvidia.conf \
+    && echo "/usr/local/nvidia/lib64" >> /etc/ld.so.conf.d/nvidia.conf \
+    && apt-get update \
+    && apt-get -y install --no-install-recommends \
+        ca-certificates git git-lfs openssh-client nano vim-nox less \
+        iproute2 procps sudo bash-completion lsb-release mesa-utils \
+        libglvnd0 libgl1 libglx0 libegl1 libgles2 libglu1-mesa \
+        libglx-mesa0 libegl-mesa0 libgl1-mesa-dri \
+        libxau6 libxdmcp6 libxcb1 libx11-6 libxext6 \
+        libxfixes3 libxrender1 libxcursor1 libxft2 libxinerama1 libfontconfig1 \
+        libgomp1 libstdc++6 zlib1g \
     #\
-    # Install C++ tools\
-    && apt-get -y install build-essential \
-    && apt-get -y install g++ cmake \
+    # When the NVIDIA driver is injected (--gpus all), use it for GLX: on hybrid laptops
+    # (PRIME) the X server runs on the iGPU and would otherwise select Mesa\
+    && echo 'if [ -z "${__GLX_VENDOR_LIBRARY_NAME:-}" ] && [ -e /usr/lib/x86_64-linux-gnu/libGLX_nvidia.so.0 ]; then export __GLX_VENDOR_LIBRARY_NAME=nvidia; fi' \
+        >> /etc/bash.bashrc \
     #\
-    && apt-get -y install python3-minimal libpython3-dev swig \
-    && apt-get -y install python-is-python3 python3-pip python3-jinja2 python3-venv \
-    && apt-get -y install python3-autopep8 black yapf3 python3-bandit flake8 pydocstyle pylint python3-pytest mypy \
-    && apt-get -y install python3-nlopt python3-tabulate python3-yaml \
-    && apt-get -y install python3-statsmodels \
-    && apt-get -y install python3-matplotlib texlive-latex-base texlive-latex-extra dvipng \
-    && apt-get -y install python3-pandas python3-seaborn \
-    && apt-get -y install python3-numpy python3-scipy \
-    && apt-get -y install python3-xmltodict \
-    && apt-get -y install apt-file \
-    && apt-file update \
-    #\
-    # Create a non-root user to use if preferred - see https://aka.ms/vscode-remote/containers/non-root-user.\
+    # Create a non-root user with sudo support - see https://aka.ms/vscode-remote/containers/non-root-user.\
     && groupadd --gid $USER_GID $USERNAME \
     && useradd -s /bin/bash --uid $USER_UID --gid $USER_GID -m $USERNAME \
-    # [Optional] Add sudo support for the non-root user
-    && apt-get install -y sudo \
-    && if [ "$(lsb_release -cs)" = "focal" ]; then echo "Set disable_coredump false" > /etc/sudo.conf; fi \
-    && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME\
+    && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME \
     && chmod 0440 /etc/sudoers.d/$USERNAME \
     # add github ssh key
-    && mkdir -p ~$USERNAME/.ssh/ \
-    && ssh-keyscan github.com >> ~$USERNAME/.ssh/known_hosts \
-    && chown -R $USERNAME.$USER_GID ~$USERNAME/.ssh
-
-# Install python_magnetgeo from the git submodule into a dedicated virtualenv
-# in the user's home (replaces the python3-magnetgeo debian package so the
-# container tracks the same branch as the repo's python_magnetgeo submodule)
-COPY python_magnetgeo /tmp/python_magnetgeo
-RUN python3 -m venv /home/$USERNAME/magnetgeo-venv \
-    && /home/$USERNAME/magnetgeo-venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /home/$USERNAME/magnetgeo-venv/bin/pip install --no-cache-dir /tmp/python_magnetgeo \
-    && rm -rf /tmp/python_magnetgeo \
-    && chown -R $USERNAME:$USER_GID /home/$USERNAME/magnetgeo-venv
-
-# Install latest gmsh dev version (support for BoundingBox) ?
-RUN apt-get -y install libglu1-mesa libfltk-gl1.3
-
-# how to properly add python3-gmsh??
-
-# Clean up
-RUN apt-get autoremove -y \
+    && mkdir -p /home/$USERNAME/.ssh \
+    && ssh-keyscan github.com >> /home/$USERNAME/.ssh/known_hosts \
+    && chown -R $USERNAME:$USER_GID /home/$USERNAME/.ssh \
+    #\
+    # Clean up\
+    && apt-get autoremove -y \
     && apt-get clean -y \
     && rm -rf /var/lib/apt/lists/*
 
@@ -82,32 +77,41 @@ ENV DEBIAN_FRONTEND=dialog
 
 
 # add motd see https://gist.github.com/ashgillman/a6aa7a5afc9e146a65fb
-RUN echo '[ ! -z "$TERM" -a -r /etc/motd ] && cat /etc/issue && cat /etc/motd' \
+RUN echo '[ ! -z "$TERM" -a -r /etc/motd ] && lsb_release -ds && cat /etc/motd' \
     >> /etc/bash.bashrc \
     ; echo "\
     ===================================================================\n\
-    = Python MagnetRun Docker container                               =\n\
+    = Python MagnetGmsh devcontainer                                  =\n\
     ===================================================================\n\
     \n\
-    * python_magnetgeo (from the python_magnetgeo submodule) is preinstalled\n\
-    in ~/magnetgeo-venv, active by default on login shells.\n\
+    * python_magnetgmsh and python_magnetgeo (from the python_magnetgeo\n\
+    submodule) are installed in editable mode, with the dev and docs\n\
+    extras, in the uv virtual env ~/.venv (active by default).\n\
     \n\
-    * To create your own virtual env for this project:\n\
-    python -m venv ./magnetgmsh-env\n\
-    * To start the virtual env:\n\
-    source ./magnetgmsh-env/bin/activate\n\
-    (then: pip install -e ../python_magnetgeo to reuse the submodule checkout)\n\
+    * To reinstall after changing dependencies:\n\
+    uv pip install -e '.[dev,docs]' && uv pip install -e ./python_magnetgeo\n\
+    (do not use uv sync: it replaces the submodule with the git source)\n\
     \n\
-    * To quit the virtual env:\n\
-    deactivate\n"\
+    * To run the tests:\n\
+    pytest\n\
+    * To run a module from the repo root:\n\
+    python -P -m python_magnetgmsh.cli ...\n"\
     > /etc/motd
 
 # Switch to USERNAME
 USER ${USERNAME}
-ENV HOME=/home/feelpp
-ENV PATH="/home/${USERNAME}/magnetgeo-venv/bin:${PATH}"
+ENV HOME=/home/${USERNAME} \
+    VIRTUAL_ENV=/home/${USERNAME}/.venv \
+    UV_PROJECT_ENVIRONMENT=/home/${USERNAME}/.venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy
+ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
 
-# set alias, OpenMP Threads and OpenBLAS (threads should be 1 to ensure performance)
+# Empty virtual env, outside the workspace so it does not clash with a host venv;
+# packages are installed by postCreateCommand once the workspace is mounted
+RUN uv venv --python /usr/local/bin/python3 ${VIRTUAL_ENV}
+
+# set aliases
 RUN echo "alias cp='cp -i'" > $HOME/.bash_aliases && \
     echo "alias egrep='egrep --color=auto'" >> $HOME/.bash_aliases && \
     echo "alias fgrep='fgrep --color=auto'" >> $HOME/.bash_aliases && \
