@@ -485,16 +485,43 @@ open htmlcov/index.html
 
 ### Code Quality
 
+The `dev` extra installs [ruff](https://docs.astral.sh/ruff/) (linter), [ty](https://docs.astral.sh/ty/) (type checker) and [bandit](https://bandit.readthedocs.io/) (security linter). Their settings are in `pyproject.toml` (`[tool.ruff]`, `[tool.ty]`, `[tool.bandit]`). Run them from the repository root:
+
 ```bash
-# Format code with Black
+# Format code with Black (line length 100)
 black python_magnetgmsh
 
-# Check code style
-flake8 python_magnetgmsh
+# Lint (add --fix to apply the safe fixes)
+ruff check .
 
 # Type checking
-mypy python_magnetgmsh
+ty check
+
+# Security checks
+bandit -c pyproject.toml -r python_magnetgmsh
 ```
+
+Notes:
+
+- **ruff** only lints: Black is still the formatter. The rules are listed in `[tool.ruff.lint]`; the `python_magnetgeo` submodule is excluded.
+- **ty** must run in the project virtual env, since it resolves imports of `gmsh`, `python_magnetgeo`, etc. from the installed packages. `[tool.ty.environment]` searches the `python_magnetgeo/` submodule first, otherwise the submodule directory at the repository root shadows the installed package. ty still reports type errors in the current code, so it does not block commits or CI yet.
+- **bandit** scans `python_magnetgmsh` only (tests, submodule, `build` and `docs` are excluded). Use exceptions rather than `assert` for runtime checks: asserts are removed when Python runs with `-O` (bandit `B101`). To silence a reviewed finding, add `# nosec B<id>` on the line.
+
+#### Pre-commit hooks
+
+[.pre-commit-config.yaml](.pre-commit-config.yaml) runs ruff and bandit on each commit; ty is in the `manual` stage:
+
+```bash
+pre-commit install                                  # enable the hooks
+pre-commit run --all-files                          # ruff + bandit on all files
+pre-commit run ty --hook-stage manual --all-files   # ty (uses the active virtual env)
+```
+
+#### Continuous Integration
+
+The `lint` job of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs ruff and bandit (failures break the build) and ty (informational, `continue-on-error`).
+
+In the dev container, the VS Code `ruff` and `ty` extensions are installed.
 
 ### Running Test Suites
 
@@ -524,7 +551,7 @@ Run any script with `-h`/`--help` for the full list of options.
 
 We welcome contributions! Please follow these guidelines:
 
-- **Code Style**: Follow PEP 8, use Black formatter (line length 100)
+- **Code Style**: Follow PEP 8, use Black formatter (line length 100), make `ruff check` and `bandit` pass (see [Code Quality](#code-quality))
 - **Type Hints**: Add type annotations to all functions
 - **Documentation**: Write docstrings for all public methods
 - **Testing**: Maintain test coverage above 80%
