@@ -43,8 +43,6 @@ def check_magnetgeo_compatibility():
         supported range ``[MIN_MAGNETGEO_VERSION, MAX_MAGNETGEO_VERSION)``,
         or if its version cannot be determined.
     """
-    print(f"Current python_magnetgeo version: {python_magnetgeo.__version__}")
-        
     if (
         getattr(python_magnetgeo, "__spec__", None) is None
         or python_magnetgeo.__spec__.origin is None

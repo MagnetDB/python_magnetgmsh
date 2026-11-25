@@ -30,6 +30,7 @@ dependencies = [
     "pyyaml>=6.0",
     "python-magnetgeo>=1.0.0,<2.0.0",
     "numpy>=1.24.0",
+    "packaging>=23.0",
 ]
 
 [project.optional-dependencies]
