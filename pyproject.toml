@@ -39,6 +39,8 @@ dev = [
     "pytest-cov>=4.0",
     "black>=24.4.0",
     "ruff>=0.16.6",
+    "ty>=0.0.110",
+    "bandit[toml]>=1.9.4",
     "mypy>=1.0",
     "pre-commit>=3.7.0",
 ]
@@ -95,7 +97,8 @@ extend-exclude = '''
 # Ruff configuration
 [tool.ruff]
 target-version = "py313"
-extend-exclude = ["python_magnetgeo", "circle.py"]
+line-length = 100  # same as black
+extend-exclude = ["python_magnetgeo", "circle.py", "magnetgmsh-env"]
 
 [tool.ruff.lint]
 select = [
@@ -514,6 +517,20 @@ select = [
     "YTT303",
 ]
 
+# ty configuration (type checker, https://docs.astral.sh/ty/)
+[tool.ty.environment]
+python-version = "3.13"
+# Search the python_magnetgeo submodule first: otherwise the submodule checkout at the
+# repo root shadows the installed package as an (empty) namespace package
+root = ["python_magnetgeo", "."]
+
+[tool.ty.src]
+exclude = ["python_magnetgeo", "build", "docs", "magnetgmsh-env"]
+
+# Bandit configuration (security linter, run with: bandit -c pyproject.toml -r python_magnetgmsh)
+[tool.bandit]
+exclude_dirs = ["tests", "python_magnetgeo", "build", "docs", "magnetgmsh-env"]
+
 # Pytest configuration
 [tool.pytest.ini_options]
 minversion = "7.0"
@@ -575,6 +592,8 @@ dev-dependencies = [
     "pytest-cov>=4.0",
     "black>=24.4.0",
     "ruff>=0.16.6",
+    "ty>=0.0.110",
+    "bandit[toml]>=1.9.4",
     "mypy>=1.0",
     "pre-commit>=3.7.0",
 ]

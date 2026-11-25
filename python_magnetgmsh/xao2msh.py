@@ -236,9 +236,8 @@ def main():
             raise ValueError("--hide Isolants cannot be used since cad contains Air region")
 
     nsolids = len(gmsh.model.getEntities(GeomParams["Solid"][0]))
-    assert (
-        len(solid_names) == nsolids
-    ), f"Wrong number of solids: in yaml {len(solid_names)} in gmsh {nsolids}"
+    if len(solid_names) != nsolids:
+        raise ValueError(f"Wrong number of solids: in yaml {len(solid_names)} in gmsh {nsolids}")
 
     logger.debug(
         f"Creating physical groups: hideIsolant={hideIsolant}, groupIsolant={groupIsolant}, is2D={is2D}"

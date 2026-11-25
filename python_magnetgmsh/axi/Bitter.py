@@ -234,7 +234,7 @@ def gmsh_bcs(
 
     Raises
     ------
-    AssertionError
+    ValueError
         If the number of flattened conductor ids does not match the
         number of physical names from ``Bitter.get_names()``.
     """
@@ -248,9 +248,11 @@ def gmsh_bcs(
     psnames = Bitter.get_names(mname, is2D=True, verbose=debug)
     print(f"Bitter: psnames={psnames} ({len(psnames)}), B_ids={len(flatten(B_ids))}")
     print(f"Bitter: B_ids={B_ids}))")
-    assert len(flatten(B_ids)) == len(
-        psnames
-    ), f"Bitter/gmsh_bcs {Bitter.name}: trouble with psnames (expected {len(psnames)} got {len(flatten(B_ids))})"
+    if len(flatten(B_ids)) != len(psnames):
+        raise ValueError(
+            f"Bitter/gmsh_bcs {Bitter.name}: trouble with psnames"
+            f" (expected {len(psnames)} got {len(flatten(B_ids))})"
+        )
     print(f"Bitter: mname={mname}, psnames={psnames}")
     prefix = ""
     if mname:

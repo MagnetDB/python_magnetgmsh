@@ -1,0 +1,30 @@
+# Install the hooks with: pre-commit install
+# Run them on all files with: pre-commit run --all-files
+# ty is in the manual stage (pre-existing type errors), run it with:
+#   pre-commit run ty --hook-stage manual --all-files
+exclude: ^(python_magnetgeo|build|docs|magnetgmsh-env)/
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.9.4
+    hooks:
+      - id: bandit
+        args: ["-c", "pyproject.toml"]
+        additional_dependencies: ["bandit[toml]"]
+
+  # ty needs the project dependencies (gmsh, python_magnetgeo, ...) to resolve imports,
+  # so it runs from the active virtual env (pip install -e ".[dev]")
+  - repo: local
+    hooks:
+      - id: ty
+        name: ty check
+        entry: ty check
+        language: system
+        types: [python]
+        pass_filenames: false
+        stages: [manual]

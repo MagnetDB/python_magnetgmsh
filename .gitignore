@@ -119,6 +119,7 @@ magnetgmsh-env*/
 *.xao
 !tests/fixtures/*.xao
 *.yaml
+!/.pre-commit-config.yaml
 
 *~
 *.orig
