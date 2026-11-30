@@ -115,18 +115,18 @@ def gmsh_ids(Assembly, AirData: tuple, thickslit: bool = False, debug: bool = Fa
         if debug:
             print("list:", gmsh_ids)
             print("flat_list:", len(gmsh_ids))
-        for sublist in gmsh_ids:
+        for magnet, sublist in zip(Assembly.magnets, gmsh_ids):
             # print(f"sublist: {sublist}")
             if not isinstance(sublist, tuple):
                 raise TypeError(
                     f"python_magnetgeo/gmsh: flat_list: expect a tuple got a {type(sublist)}"
                 )
-            # CHECK THIS?? should be flatten(sublist[0]) only
-            # since sublist[0] contains id for Face
-            # and sublist[1] ................. edge (aka cracks for Bitters with thin cooling slits)
-            # but sublist[1] ................. Rings for insert !!!
+            # sublist[0]: surface ids. sublist[1]: Rings (surfaces) for an Insert,
+            # but crack curves (dim 1) for Bitter(s) with thin cooling slits and
+            # the empty Air_data for Supras: fragment the Insert Rings only.
             flat_list += flatten(sublist[0])
-            flat_list += flatten(sublist[1])
+            if isinstance(magnet, Insert):
+                flat_list += flatten(sublist[1])
             """
             for elem in flatten(sublist[0]) + flatten(sublist[1]):
                 # print("elem:", elem, type(elem))
