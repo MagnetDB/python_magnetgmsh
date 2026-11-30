@@ -126,6 +126,8 @@ def gmsh_ids(Bitter: Bitter, AirData: tuple, thickslit: bool = False, debug: boo
         m = None
         ngmsh_ids = []
         ngmsh_cracks = []
+        # slit surfaces, removed from the conductor ids below: thickslit only
+        gmsh_slits = []
 
         if not thickslit:
             for i, slit in enumerate(Bitter.coolingslits):
@@ -141,7 +143,6 @@ def gmsh_ids(Bitter: Bitter, AirData: tuple, thickslit: bool = False, debug: boo
             gmsh.model.occ.synchronize()
 
         else:
-            gmsh_slits = []
             gmsh_tierod = []
 
             for i, slit in enumerate(Bitter.coolingslits):
