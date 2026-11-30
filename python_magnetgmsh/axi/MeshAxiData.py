@@ -188,8 +188,10 @@ class MeshAxiData(YAMLObjectBase):
                 mesh_dict.update(_tmp)
         elif isinstance(Object, Bitters):
             logger.debug(f"Creating MeshAxiData for Bitters {Object.name}")
+            # same plate prefix as Bitters.gmsh_bcs: "<mname>_<plate>" in an Assembly
+            prefix = f"{mname}_" if mname else ""
             for magnet in Object.magnets:
-                _tmp = self.default(magnet.name, magnet, (), workingDir)
+                _tmp = self.default(f"{prefix}{magnet.name}", magnet, (), workingDir)
                 mesh_dict.update(_tmp)
         elif isinstance(Object, Supras):
             logger.debug(f"Creating MeshAxiData for Supras {Object.name}")
@@ -211,7 +213,8 @@ class MeshAxiData(YAMLObjectBase):
             logger.debug(f"Creating MeshAxiData for Bitter {Object.name}, hypname={hypname}")
             psnames = Object.get_names(hypname, is2D=True, verbose=debug)
             logger.debug(f"Bitter parts: {psnames}")
-            hypoths_names = [re.sub(r"_Slit\d+", "", psname) for psname in psnames]
+            # physical names of Bitter.gmsh_bcs: one per section, sector suffix _S<i> dropped
+            hypoths_names = [re.sub(r"_S\d+", "", psname) for psname in psnames]
             hypoths_names = list(set(hypoths_names))
             hypoths = self.part_default(Object, hypoths_names[0])
             for psname in hypoths_names:
@@ -364,9 +367,29 @@ class MeshAxiData(YAMLObjectBase):
         logger.info(f"MeshAxiData saved: {filename}")
 
 
+def _warn_unsized_surfaces(meshdata: MeshAxiData, filename: str) -> None:
+    """Warn about 2D physical names of the current Gmsh model missing from a loaded mesh_dict."""
+    import gmsh
+
+    if not gmsh.isInitialized():
+        return
+    names = {gmsh.model.getPhysicalName(dim, tag) for dim, tag in gmsh.model.getPhysicalGroups(2)}
+    missing = sorted(names - set(meshdata.mesh_dict))
+    if missing:
+        logger.warning(
+            f"{filename}.yaml has no mesh size for {len(missing)} of the {len(names)} "
+            f"physical surfaces (e.g. {', '.join(missing[:3])}): they get the default "
+            f"size. The file may predate a naming change; delete {filename}.yaml to "
+            "regenerate it."
+        )
+
+
 # add a wd args?
 def createMeshAxiData(prefix: str, Object, AirData: tuple, filename: str, algo2d: str):
     """Load MeshAxiData from ``{filename}.yaml`` if present, else create and save defaults.
+
+    A loaded file is checked against the 2D physical names of the current
+    Gmsh model: surfaces it does not size are reported with a warning.
 
     Parameters
     ----------
@@ -401,9 +424,11 @@ def createMeshAxiData(prefix: str, Object, AirData: tuple, filename: str, algo2d
     logger.info(f"Loading/creating MeshAxiData: {filename}")
     logger.debug(f"Working directory: {os.getcwd()}")
 
+    loaded = False
     try:
         _MeshData = MeshAxiData.from_yaml(f"{filename}.yaml")
         logger.info(f"Loaded existing MeshAxiData from {filename}.yaml")
+        loaded = True
 
     # Catch all I/O and parsing errors raised by the library
     except ObjectLoadError as e:
@@ -431,4 +456,6 @@ def createMeshAxiData(prefix: str, Object, AirData: tuple, filename: str, algo2d
         raise RuntimeError(f"Failed to load MeshAxiData from {filename}: {e}")
     # add finaly section ??
 
+    if loaded:
+        _warn_unsized_surfaces(_MeshData, filename)
     return _MeshData
