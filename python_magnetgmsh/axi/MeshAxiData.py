@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 from python_magnetgeo.Assembly import Assembly
-from python_magnetgeo.base import YAMLObjectBase
+from python_magnetgeo.base import YAMLSerializableBase
 from python_magnetgeo.Bitter import Bitter
 from python_magnetgeo.Bitters import Bitters
 from python_magnetgeo.enums import DetailLevel
@@ -31,14 +31,14 @@ logger = get_logger(__name__)
 ObjectType = Assembly | Bitters | Supras | Insert | Bitter | Supra | Screen | Helix | Ring
 
 
-class MeshAxiData(YAMLObjectBase):
+class MeshAxiData(YAMLSerializableBase):
     """2D axisymmetric mesh size (characteristic length) hypotheses, by region.
 
     Mesh hypotheses (in the Salome sense) are stored per surface region,
     keyed by the region's physical group name (as produced by the
     geometry object's ``get_names()``), each mapping to a dict with a
     ``lc`` characteristic length [mm]. Instances are loaded from / saved
-    to a YAML file via :class:`~python_magnetgeo.base.YAMLObjectBase`
+    to a YAML file via :class:`~python_magnetgeo.base.YAMLSerializableBase`
     (``from_yaml`` / :meth:`dump`), or built from scratch with
     :meth:`default`.
 

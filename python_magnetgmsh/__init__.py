@@ -19,7 +19,7 @@ except PackageNotFoundError:
 
 import python_magnetgeo
 
-MIN_MAGNETGEO_VERSION = "1.0.0"
+MIN_MAGNETGEO_VERSION = "1.1.0"
 MAX_MAGNETGEO_VERSION = "2.0.0"
 
 

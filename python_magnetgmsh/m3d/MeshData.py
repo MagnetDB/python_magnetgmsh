@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 
 from python_magnetgeo.Assembly import Assembly
-from python_magnetgeo.base import YAMLObjectBase
+from python_magnetgeo.base import YAMLSerializableBase
 from python_magnetgeo.Bitter import Bitter
 from python_magnetgeo.Bitters import Bitters
 from python_magnetgeo.Helix import Helix
@@ -26,14 +26,14 @@ logger = get_logger(__name__)
 ObjectType = Assembly | Bitters | Supras | Insert | Bitter | Supra | Screen | Helix | Ring
 
 
-class MeshData(YAMLObjectBase):
+class MeshData(YAMLSerializableBase):
     """3D mesh size (characteristic length) hypotheses, by region.
 
     Mesh hypotheses (in the Salome sense) are stored per surface region,
     keyed by the region's physical group name (as produced by the
     geometry object's ``get_names()``), each mapping to a dict with a
     ``lc`` characteristic length [mm]. Instances are loaded from / saved
-    to a YAML file via :class:`~python_magnetgeo.base.YAMLObjectBase`
+    to a YAML file via :class:`~python_magnetgeo.base.YAMLSerializableBase`
     (``from_yaml`` / :meth:`dump`), or built from scratch with
     :meth:`default`.
 
@@ -328,7 +328,7 @@ class MeshData(YAMLObjectBase):
         return mesh_dict
 
     @classmethod
-    def from_dict(cls, values):
+    def from_dict(cls, values: dict, debug: bool = False):
         """Build a MeshData instance from a plain dict.
 
         Parameters
@@ -336,6 +336,8 @@ class MeshData(YAMLObjectBase):
         values : dict
             Mapping with optional ``"name"``, ``"algosurf"``,
             ``"algo3D"`` and ``"mesh_dict"`` keys.
+        debug : bool, optional
+            Unused; kept for interface consistency.
 
         Returns
         -------
