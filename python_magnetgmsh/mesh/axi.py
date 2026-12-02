@@ -499,3 +499,33 @@ def gmsh_cracks(debug: bool = False):
             gmsh.plugin.run("Crack")
     """ """
 
+
+
+def check_physical_groups(dim: int = 2) -> list:
+    """Return the meshed entities of dimension *dim* outside any physical group.
+
+    Such entities are written to the ``.msh`` file when ``Mesh.SaveAll`` is
+    set, but no material refers to them: in Feel++ their unknowns get empty
+    matrix rows (e.g. PETSc "Zero diagonal" in the GAMG smoother). An extra
+    air box built per magnet (overlapping the real one) gives this.
+
+    Parameters
+    ----------
+    dim : int, optional
+        Dimension of the entities to check (2 for Axi meshes).
+
+    Returns
+    -------
+    list of tuple
+        ``(tag, number of elements)`` of each entity with elements and no
+        physical group; empty if the mesh is consistent.
+    """
+    untagged = []
+    for _, tag in gmsh.model.getEntities(dim):
+        if len(gmsh.model.getPhysicalGroupsForEntity(dim, tag)):
+            continue
+        _, elem_tags, _ = gmsh.model.mesh.getElements(dim, tag)
+        nelems = sum(len(tags) for tags in elem_tags)
+        if nelems:
+            untagged.append((tag, nelems))
+    return untagged

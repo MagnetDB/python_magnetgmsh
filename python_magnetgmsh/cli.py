@@ -86,7 +86,7 @@ from .argparse_utils import (
     add_wd_arg,
 )
 from .logging_config import setup_logging
-from .mesh.axi import get_allowed_algo, gmsh_cracks, gmsh_msh
+from .mesh.axi import check_physical_groups, get_allowed_algo, gmsh_cracks, gmsh_msh
 
 logger = logging.getLogger(__name__)
 
@@ -273,6 +273,18 @@ def main():
         gmsh_msh(args.algo2d, meshAxiData, boxes, air, args.scaling, args.refine_axis)
         if not args.thickslit:
             gmsh_cracks(args.debug)
+
+        # Mesh.SaveAll writes every element: refuse surfaces no material refers to
+        untagged = check_physical_groups(2)
+        if untagged:
+            logger.error(
+                f"{args.filename}: {len(untagged)} meshed surface(s) without physical group "
+                f"(tag, elements): {untagged} - mesh not saved"
+            )
+            gmsh.finalize()
+            if args.wd:
+                os.chdir(cwd)
+            return 2
 
         gmsh.option.setNumber("Mesh.SaveAll", 1)
         meshfilename = args.filename.replace(".yaml", "-Axi")
