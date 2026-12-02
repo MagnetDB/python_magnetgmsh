@@ -86,7 +86,7 @@ from .argparse_utils import (
     add_wd_arg,
 )
 from .logging_config import setup_logging
-from .mesh.axi import get_allowed_algo, gmsh_cracks, gmsh_msh
+from .mesh.axi import check_physical_groups, get_allowed_algo, gmsh_cracks, gmsh_msh
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,8 @@ def main():
     The geometry type is auto-detected from the YAML file and dispatched
     to the matching ``.axi`` submodule (Helix, Insert, Bitter, Supra,
     Screen, Supras or Assembly). With ``--air``, an air domain is
-    generated first via ``axi.Air.gmsh_air``. With ``--mesh``, a
+    generated first via ``axi.Air.gmsh_air``; ``--refine-axis LC`` then
+    refines the air along the axis to the size LC [mm]. With ``--mesh``, a
     :class:`~python_magnetgmsh.axi.MeshAxiData.MeshAxiData` is built and
     passed to :func:`~python_magnetgmsh.mesh.axi.gmsh_msh`; the mesh is
     written to ``{filename}-Axi[_withAir].msh``.
@@ -148,6 +149,13 @@ def main():
     )
     parser.add_argument("--thickslit", help="model thick cooling slits", action="store_true")
     parser.add_argument("--mesh", help="activate mesh", action="store_true")
+    parser.add_argument(
+        "--refine-axis",
+        help="mesh size on the axis [mm], with --air (default: no refinement)",
+        type=float,
+        default=None,
+        metavar="LC",
+    )
     add_algo2d_arg(parser, get_allowed_algo())
     add_scaling_arg(parser)
     add_lc_arg(parser)
@@ -262,9 +270,21 @@ def main():
         yamlfile += "_gmshaxidata"
         meshAxiData = createMeshAxiData(prefix, Object, AirData, yamlfile, args.algo2d)
 
-        gmsh_msh(args.algo2d, meshAxiData, boxes, air, args.scaling)
+        gmsh_msh(args.algo2d, meshAxiData, boxes, air, args.scaling, args.refine_axis)
         if not args.thickslit:
             gmsh_cracks(args.debug)
+
+        # Mesh.SaveAll writes every element: refuse surfaces no material refers to
+        untagged = check_physical_groups(2)
+        if untagged:
+            logger.error(
+                f"{args.filename}: {len(untagged)} meshed surface(s) without physical group "
+                f"(tag, elements): {untagged} - mesh not saved"
+            )
+            gmsh.finalize()
+            if args.wd:
+                os.chdir(cwd)
+            return 2
 
         gmsh.option.setNumber("Mesh.SaveAll", 1)
         meshfilename = args.filename.replace(".yaml", "-Axi")

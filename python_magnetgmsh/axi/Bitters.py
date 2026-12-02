@@ -82,7 +82,8 @@ def gmsh_ids(
     for magnet in Bitters.magnets:
         print(f"Bitters/gmsh_ids: magnet={magnet.name}")
         MyMagnet = import_module(import_dict[type(magnet)], package="python_magnetgmsh")
-        ids = MyMagnet.gmsh_ids(magnet, AirData, thickslit, debug)
+        # no air per magnet: the air box of the whole stack is built below
+        ids = MyMagnet.gmsh_ids(magnet, (), thickslit, debug)
         gmsh_ids.append(ids[0])
         crack_ids.append(ids[1])
         if debug:

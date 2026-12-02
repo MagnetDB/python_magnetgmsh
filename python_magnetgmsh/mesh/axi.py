@@ -1,7 +1,6 @@
 """2D axisymmetric mesh generation, sizing, and cooling-slit crack handling."""
 
 import re
-from math import copysign
 
 import gmsh
 
@@ -53,6 +52,7 @@ def gmsh_msh(
     refinedboxes: list,
     air: bool = False,
     scaling: bool = False,
+    axis_lc: float | None = None,
 ):
     """Generate the 2D axisymmetric mesh, sizing each physical surface per ``meshdata``.
 
@@ -76,6 +76,13 @@ def gmsh_msh(
         near its origin and bounding boxes.
     scaling : bool, optional
         Scale geometry from millimeters to meters before meshing.
+    axis_lc : float, optional
+        Mesh size on the axis [mm], only with ``air``: a ``Box`` field
+        refines the band ``0 <= r <= r_bore / 2`` over the z extent of the
+        conductors, extended by 20 % of that extent on each side, so that
+        points probed on the axis (e.g. B profiles) do not fall in coarse
+        air elements. ``r_bore`` is the smallest inner radius of the
+        physical surfaces off the axis. Default: no axis refinement.
     """
 
     meshdim = 2
@@ -236,30 +243,53 @@ def gmsh_msh(
             nfield += 1
 
             # use a `Box' field to impose a step change in element sizes
-            # inside a box
-            max_xmin = 0
-            max_zmax = 0
-            min_zmin = 0
-            for key, values in reversed(lc_data.items()):
-                for box in values["box"]:
-                    (xmin, ymin, zmin, xmax, ymax, zmax) = box
-                    max_xmin = max(xmin, max_xmin)
-                    max_zmax = max(zmax, max_zmax)
-                    min_zmin = min(zmin, min_zmin)
+            # inside a box around the conductors: the 2D physical surfaces off
+            # the axis (Air starts at r = 0), whether or not mesh_dict sizes
+            # them. In 2D the axial coordinate is y (box[1], box[4]); box[2],
+            # box[5] (z) are always 0.
+            conductors = [
+                b
+                for dim, tag in gmsh.model.getPhysicalGroups(2)
+                for e in gmsh.model.getEntitiesForPhysicalGroup(dim, tag)
+                if (b := gmsh.model.getBoundingBox(2, e))[0] > 0
+            ]
+            if not conductors:
+                print("no surface off the axis: no Box field for Air and Axis")
+            else:
+                max_xmin = max(b[0] for b in conductors)
+                y_min = min(b[1] for b in conductors)
+                y_max = max(b[4] for b in conductors)
+                margin = 0.1 * (y_max - y_min)
 
-            # correct zmax/zmin bound if zero ??
+                print(f"Field[Box] for Air: {nfield}, {y_min - margin} <= z <= {y_max + margin}")
+                gmsh.model.mesh.field.add("Box", nfield)
+                gmsh.model.mesh.field.setNumber(nfield, "VIn", lcar1 / 30.0 * unit)
+                gmsh.model.mesh.field.setNumber(nfield, "VOut", lcar1 * unit)
+                gmsh.model.mesh.field.setNumber(nfield, "XMin", 0 * unit)
+                gmsh.model.mesh.field.setNumber(nfield, "XMax", 0.8 * max_xmin)
+                gmsh.model.mesh.field.setNumber(nfield, "YMin", y_min - margin)
+                gmsh.model.mesh.field.setNumber(nfield, "YMax", y_max + margin)
+                gmsh.model.mesh.field.setNumber(nfield, "Thickness", 0.3 * unit)
+                dfields.append(nfield)
+                nfield += 1
 
-            print(f"Field[Box] for Air: {nfield}")
-            gmsh.model.mesh.field.add("Box", nfield)
-            gmsh.model.mesh.field.setNumber(nfield, "VIn", lcar1 / 30.0 * unit)
-            gmsh.model.mesh.field.setNumber(nfield, "VOut", lcar1 * unit)
-            gmsh.model.mesh.field.setNumber(nfield, "XMin", 0 * unit)
-            gmsh.model.mesh.field.setNumber(nfield, "XMax", 0.8 * max_xmin)
-            gmsh.model.mesh.field.setNumber(nfield, "YMin", copysign(1.2 * min_zmin, min_zmin))
-            gmsh.model.mesh.field.setNumber(nfield, "YMax", copysign(1.2 * max_zmax, max_zmax))
-            gmsh.model.mesh.field.setNumber(nfield, "Thickness", 0.3 * unit)
-            dfields.append(nfield)
-            nfield += 1
+            if conductors and axis_lc is not None:
+                r_bore = min(b[0] for b in conductors)
+                margin = 0.2 * (y_max - y_min)
+                print(
+                    f"Field[Box] for Axis: {nfield}, lc={axis_lc}, r <= {r_bore / 2}, "
+                    f"{y_min - margin} <= z <= {y_max + margin}"
+                )
+                gmsh.model.mesh.field.add("Box", nfield)
+                gmsh.model.mesh.field.setNumber(nfield, "VIn", axis_lc * unit)
+                gmsh.model.mesh.field.setNumber(nfield, "VOut", lcar1 * unit)
+                gmsh.model.mesh.field.setNumber(nfield, "XMin", 0 * unit)
+                gmsh.model.mesh.field.setNumber(nfield, "XMax", r_bore / 2)
+                gmsh.model.mesh.field.setNumber(nfield, "YMin", y_min - margin)
+                gmsh.model.mesh.field.setNumber(nfield, "YMax", y_max + margin)
+                gmsh.model.mesh.field.setNumber(nfield, "Thickness", r_bore / 2)
+                dfields.append(nfield)
+                nfield += 1
 
         for key, values in reversed(lc_data.items()):
             print(f'Field[Box] for {key}: from {nfield} to {nfield+len(values["box"])-1}')
@@ -469,3 +499,33 @@ def gmsh_cracks(debug: bool = False):
             gmsh.plugin.run("Crack")
     """ """
 
+
+
+def check_physical_groups(dim: int = 2) -> list:
+    """Return the meshed entities of dimension *dim* outside any physical group.
+
+    Such entities are written to the ``.msh`` file when ``Mesh.SaveAll`` is
+    set, but no material refers to them: in Feel++ their unknowns get empty
+    matrix rows (e.g. PETSc "Zero diagonal" in the GAMG smoother). An extra
+    air box built per magnet (overlapping the real one) gives this.
+
+    Parameters
+    ----------
+    dim : int, optional
+        Dimension of the entities to check (2 for Axi meshes).
+
+    Returns
+    -------
+    list of tuple
+        ``(tag, number of elements)`` of each entity with elements and no
+        physical group; empty if the mesh is consistent.
+    """
+    untagged = []
+    for _, tag in gmsh.model.getEntities(dim):
+        if len(gmsh.model.getPhysicalGroupsForEntity(dim, tag)):
+            continue
+        _, elem_tags, _ = gmsh.model.mesh.getElements(dim, tag)
+        nelems = sum(len(tags) for tags in elem_tags)
+        if nelems:
+            untagged.append((tag, nelems))
+    return untagged
